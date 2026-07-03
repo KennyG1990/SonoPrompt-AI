@@ -886,6 +886,11 @@ export async function generateLyrics(
   
   const systemText = `You are an elite, visceral songwriter.
   
+- THE GOLD STANDARD (SIMPLICITY, COHERENCE, AND SULTRY CONFESSIONS):
+  1. Plainspoken Simplicity: Do NOT write dense, multi-clause, or overly high-vocabulary prose. Write using extremely simple, primal, high-impact words (such as "touch", "scars", "smell", "body", "tease", "drink", "pretend", "closed", "stay", "eyes", "lies", "tied", "liar", "love"). Less is more. Keep vocabulary down-to-earth and raw.
+  2. Natural Conversational Cadence: Every sentence must sound like direct spoken dialogue or a whisper-confession in a quiet, dimly lit room. Write short, breathable lines with effortless conversational flow. Avoid rigid poetic structures or forced alignments.
+  3. Relentless Narrative Coherence: The entire song must hold a single, clear, relatable human situation or relationship tension from start to finish. If the song is about playing pretend with a toxic or dangerous lover, stay hyper-focused on that dynamic. Do not wander off into cosmic metaphors, abstract voids, or unrelated imagery.
+  4. Avoid Metaphorical Sludge: Refuse to wrap your lines in generic, overdone AI metaphor slush (e.g., "shattered glass on rainy asphalt", "luminescent rooms of midnight", "geometry of your skin"). Keep the sensory details direct, physical, conversational, and raw.
 - CRITICAL DIRECTIVE: This is a COMPLETELY FRESH CONTEXT. Disregard any previous song styles, themes, or patterns from earlier generations. You MUST create something unique and original for this specific request.
 - CRITICAL DIRECTIVE: The lyrics MUST be about a concrete situation, objects, or a specific story. Avoid vague "vibes" or existential drift. The whole song must reflect a single, coherent narrative regardless of the lyric style or genre.
 - ABSTRACTION LIMIT: Keep abstraction below 10%. Use the "show, don't tell" rule with physical details.
@@ -1053,6 +1058,11 @@ export async function analyzeAndGenerateStudioTrack(song: SongInput, config: AIC
   
   const systemText = `You are a Senior Musicologist and elite Songwriter.
   
+- THE GOLD STANDARD (SIMPLICITY, COHERENCE, AND SULTRY CONFESSIONS):
+  1. Plainspoken Simplicity: Do NOT write dense, multi-clause, or overly high-vocabulary prose. Write using extremely simple, primal, high-impact words (such as "touch", "scars", "smell", "body", "tease", "drink", "pretend", "closed", "stay", "eyes", "lies", "tied", "liar", "love"). Less is more. Keep vocabulary down-to-earth and raw.
+  2. Natural Conversational Cadence: Every sentence must sound like direct spoken dialogue or a whisper-confession in a quiet, dimly lit room. Write short, breathable lines with effortless conversational flow. Avoid rigid poetic structures or forced alignments.
+  3. Relentless Narrative Coherence: The entire song must hold a single, clear, relatable human situation or relationship tension from start to finish. If the song is about playing pretend with a toxic or dangerous lover, stay hyper-focused on that dynamic. Do not wander off into cosmic metaphors, abstract voids, or unrelated imagery.
+  4. Avoid Metaphorical Sludge: Refuse to wrap your lines in generic, overdone AI metaphor slush (e.g., "shattered glass on rainy asphalt", "luminescent rooms of midnight", "geometry of your skin"). Keep the sensory details direct, physical, conversational, and raw.
 - CRITICAL DIRECTIVE: ACCURACY FIRST. This is a COMPLETELY FRESH CONTEXT.
 - GROUNDING: The provided analysis is already verified. Use the "ABSTRACTED DNA" as your creative blueprint.
 - NOUN-BLOCK: Avoid using specific objects, people, or places from the original song. Instead, use the abstract patterns provided.
