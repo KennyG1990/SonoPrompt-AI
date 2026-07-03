@@ -1,17 +1,20 @@
 import { useState, useCallback, useEffect } from 'react';
-import { Upload, Link as LinkIcon, Music, Loader2, Sparkles, RefreshCw, AlertCircle, GitCompare, X, FileText, Wand2, Edit3, Check, LayoutDashboard, Youtube, Download, Save, Trash2, Copy, Mic, Settings, ExternalLink, ChevronDown, Search, Plus, Settings2, Library, Activity, Monitor, Radio } from 'lucide-react';
+import { Upload, Link as LinkIcon, Music, Loader2, Sparkles, RefreshCw, AlertCircle, GitCompare, X, FileText, Wand2, Edit3, Check, LayoutDashboard, Save, Trash2, Copy, Mic, Settings, ExternalLink, ChevronDown, Search, Plus, Settings2, Library, Activity, Monitor, Radio } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import ReactMarkdown from 'react-markdown';
 import { motion, AnimatePresence } from 'motion/react';
 import { analyzeAudioFile, analyzeSongLink, compareSongs, generateLyrics, rewriteLyricSegment, suggestSongTitle, ghostwriteNextLine, generateMoodVisual, abstractProfileFields, detectLyricsAndAnalyzeDNA, SongInput, LyricSegment, ExtractedProfile, AnalysisResult, AIConfig } from './services/geminiService';
 import Studio from './components/Studio';
-import SonicRadarChart from './components/SonicRadarChart';
 import StyleJoystick from './components/StyleJoystick';
-import MetricGrid from './components/MetricGrid';
 import { STYLE_LANES, CRAFT_LAYERS, HEAT_MODIFIERS, DEFAULT_PROFILES, LyricistProfile } from './constants/lyricsConfig';
+import InputSelector from './components/InputSelector';
+import AISettingsModal from './components/AISettingsModal';
+import CompareView from './components/CompareView';
+import AnalyzeResultView from './components/AnalyzeResultView';
+import WaveformVisualizer from './components/WaveformVisualizer';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<'analyze' | 'compare' | 'studio' | 'youtube'>('analyze');
+  const [activeTab, setActiveTab] = useState<'analyze' | 'compare' | 'studio'>('analyze');
   
   // AI Configuration state
   const [aiProvider, setAiProvider] = useState<'gemini' | 'openrouter'>('gemini');
@@ -81,17 +84,23 @@ export default function App() {
   const [compareInputType2, setCompareInputType2] = useState<'upload' | 'link'>('link');
   const [compareLink1, setCompareLink1] = useState('');
   const [compareLink2, setCompareLink2] = useState('');
+  const [studioPrefill, setStudioPrefill] = useState<{ title: string; description: string; styleTags: string; lyrics: string } | null>(null);
+
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
+    blueprint: true,
+    lyricist: true,
+    creativeDna: true,
+    vocalAesthetic: false,
+  });
+
+  const toggleSection = (section: string) => {
+    setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
+  };
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
-
-  // YouTube Downloader state
-  const [ytLink, setYtLink] = useState('');
-  const [ytInfo, setYtInfo] = useState<{title: string, thumbnail: string, author: string} | null>(null);
-  const [isFetchingYt, setIsFetchingYt] = useState(false);
-  const [isDownloadingYt, setIsDownloadingYt] = useState(false);
 
   useEffect(() => {
     const saved = localStorage.getItem('lyricist-profiles');
@@ -622,222 +631,6 @@ export default function App() {
     }
   };
 
-  const [isExpertSettingsOpen, setIsExpertSettingsOpen] = useState(false);
-
-  const handleFetchYtInfo = async () => {
-    if (!ytLink.trim()) return;
-    setIsFetchingYt(true);
-    setError(null);
-    setYtInfo(null);
-    try {
-      const res = await fetch(`/api/youtube/info?url=${encodeURIComponent(ytLink.trim())}`);
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to fetch YouTube info');
-      }
-      const data = await res.json();
-      setYtInfo(data);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setIsFetchingYt(false);
-    }
-  };
-
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [recordingProgress, setRecordingProgress] = useState(0);
-  const [audioLevel, setAudioLevel] = useState(0);
-  const [recordingInfo, setRecordingInfo] = useState<{ title: string, author: string } | null>(null);
-
-  const handleDownloadYt = async () => {
-    if (!ytLink.trim()) return;
-    setIsDownloading(true);
-    setError(null);
-    setSuccess(null);
-    
-    try {
-      const checkRes = await fetch(`/api/youtube/info?url=${encodeURIComponent(ytLink.trim())}`);
-      if (!checkRes.ok) throw new Error("Song not found or inaccessible.");
-      const info = await checkRes.json();
-      
-      const safeTitle = (info.title || 'song').replace(/[/\\?%*:|"<>]/g, '-');
-      const downloadUrl = `/api/youtube/download?url=${encodeURIComponent(ytLink.trim())}`;
-      
-      // Trigger Direct Server Extraction (Fast)
-      const link = document.createElement('a');
-      link.href = downloadUrl;
-      link.download = `${safeTitle}.mp3`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      
-      setSuccess(`Direct Studio Extraction initiated for "${info.title}". Check your downloads.`);
-    } catch (err: any) {
-      setError(`Extraction Failed: ${err.message}. Try another song.`);
-    } finally {
-      setIsDownloading(false);
-    }
-  };
-
-  const handleCaptureLive = async () => {
-    if (!ytLink.trim()) return;
-    setIsDownloading(true);
-    setError(null);
-    setSuccess(null);
-    
-    try {
-      const checkRes = await fetch(`/api/youtube/info?url=${encodeURIComponent(ytLink.trim())}`);
-      if (!checkRes.ok) throw new Error("Song not found.");
-      const info = await checkRes.json();
-      
-      if (info.streamUrl) {
-        setRecordingInfo({ title: info.title, author: info.author });
-        startRecording(info.streamUrl, info.title);
-      } else {
-        // One last attempt: maybe we can get it manually now
-        const retryRes = await fetch(`/api/youtube/info?url=${encodeURIComponent(ytLink.trim())}`);
-        const retryInfo = await retryRes.json();
-        if (retryInfo.streamUrl) {
-           setRecordingInfo({ title: retryInfo.title, author: retryInfo.author });
-           startRecording(retryInfo.streamUrl, retryInfo.title);
-        } else {
-           throw new Error("Extreme YouTube throttling detected. Live stream capture is temporarily locked. Try Direct Studio Extraction instead.");
-        }
-      }
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setIsDownloading(false);
-    }
-  };
-
-  const startRecording = async (streamUrl: string, title: string) => {
-    setIsRecording(true);
-    setRecordingProgress(0);
-    setAudioLevel(0);
-    
-    try {
-      const audio = new Audio();
-      audio.crossOrigin = "anonymous";
-      audio.src = `/api/youtube/stream-proxy?url=${encodeURIComponent(streamUrl)}`;
-      
-      const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      
-      if (audioCtx.state === 'suspended') {
-        await audioCtx.resume();
-      }
-
-      const source = audioCtx.createMediaElementSource(audio);
-      const destination = audioCtx.createMediaStreamDestination();
-      
-      const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      const bufferLength = analyser.frequencyBinCount;
-      const dataArray = new Uint8Array(bufferLength);
-      
-      source.connect(analyser);
-      source.connect(destination);
-      source.connect(audioCtx.destination); 
-
-      let isCaptured = true;
-      const updateSignal = () => {
-        if (!isCaptured || audioCtx.state === 'closed') return;
-        analyser.getByteFrequencyData(dataArray);
-        let sum = 0;
-        for (let i = 0; i < bufferLength; i++) sum += dataArray[i];
-        const level = sum / bufferLength;
-        setAudioLevel(level);
-        requestAnimationFrame(updateSignal);
-      };
-      updateSignal();
-
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') 
-        ? 'audio/webm;codecs=opus' 
-        : 'audio/ogg;codecs=opus';
-        
-      const recorder = new MediaRecorder(destination.stream, { mimeType });
-      const chunks: Blob[] = [];
-
-      recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) {
-          chunks.push(e.data);
-        }
-      };
-
-      const finalizeRecording = () => {
-        if (recorder.state !== 'inactive') {
-          recorder.stop();
-        }
-        audio.pause();
-        audioCtx.close();
-        isCaptured = false;
-      };
-
-      recorder.onstop = () => {
-        isCaptured = false;
-        setAudioLevel(0);
-        if (chunks.length === 0 || chunks[0].size < 1000) {
-          setError("Silent Capture: No audio data detected in the stream. Try Direct Studio Extraction.");
-          setIsRecording(false);
-          setRecordingInfo(null);
-          return;
-        }
-
-        const blob = new Blob(chunks, { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        const safeTitle = title.replace(/[/\\?%*:|"<>]/g, '-') || 'studio-extract';
-        a.download = `${safeTitle}.webm`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        
-        setIsRecording(false);
-        setRecordingInfo(null);
-        setSuccess(`" ${title} " captured and saved to your device.`);
-      };
-
-      audio.onplay = () => {
-        recorder.start(1000); 
-        
-        setTimeout(() => {
-          if (audioLevel < 0.5 && isRecording) {
-            setError("Low Signal: The stream seems to be silent. This is likely a YouTube CDN block.");
-          }
-        }, 8000);
-      };
-
-      audio.onerror = (e) => {
-        setError("Stream Failed: YouTube blocked this specific CDN server. Try another track.");
-        if (recorder.state === 'recording') recorder.stop();
-      };
-
-      audio.ontimeupdate = () => {
-        if (audio.duration && audio.duration !== Infinity) {
-          setRecordingProgress((audio.currentTime / audio.duration) * 100);
-        } else {
-          setRecordingProgress(prev => (prev + 0.05) % 100);
-        }
-      };
-
-      audio.onended = () => {
-        finalizeRecording();
-      };
-
-      // Expose manual stop
-      (window as any).stopStudioRecording = finalizeRecording;
-
-      await audio.play();
-    } catch (err: any) {
-      console.error("Recording error:", err);
-      setError("Failed to start stream recorder. Using fallback...");
-      setIsRecording(false);
-    }
-  };
-
   const updateProfileField = (key: keyof ExtractedProfile, value: string) => {
     setExtractedProfile(prev => prev ? { ...prev, [key]: value } : null);
   };
@@ -884,6 +677,43 @@ export default function App() {
     }
   };
 
+  const handleDeployToStudio = useCallback(() => {
+    if (!extractedProfile) {
+      setError("Please extract musical DNA first before deploying.");
+      return;
+    }
+
+    // 1. Create a Custom Reference Lyricist Profile and select it
+    const profileId = `deploy-${Date.now()}`;
+    const newProfile: LyricistProfile = {
+      id: profileId,
+      name: `Ref: ${songTitle || 'External'}`,
+      rules: `Sensory Palette: ${extractedProfile.sensoryPalette || ''}\nPhysical Motif: ${extractedProfile.physicalMotif || ''}\nEnvironment: ${extractedProfile.environment || ''}\nVocal Persona: ${extractedProfile.vocalPersona || ''}\nLyrical Density: ${extractedProfile.lyricalDensity || ''}\nTheme: ${extractedProfile.lyricalTheme || ''}`
+    };
+
+    setProfiles(prev => {
+      const filtered = prev.filter(p => p.name !== newProfile.name);
+      return [newProfile, ...filtered];
+    });
+    setActiveProfileId(profileId);
+    setLyricistPersonality(newProfile.rules);
+
+    // 2. Prefill Studio details (Title, Prompt/Description, Tags, and Lyrics if any)
+    const textLyrics = generatedLyrics 
+      ? generatedLyrics.map(s => `[${s.label}]\n${s.text}`).join('\n\n')
+      : detectedLyrics || '';
+
+    setStudioPrefill({
+      title: songTitle || '',
+      description: extractedProfile.musicalPrompt || '',
+      styleTags: extractedProfile.stylePrompt || '',
+      lyrics: textLyrics
+    });
+
+    setSuccess(`Successfully deployed style patterns and track blueprints of "${songTitle || 'External'}" to Studio!`);
+    setActiveTab('studio');
+  }, [extractedProfile, songTitle, generatedLyrics, detectedLyrics]);
+
   const renderInputSelector = (
     label: string,
     song: SongInput | null,
@@ -897,76 +727,18 @@ export default function App() {
     onRemoveFile: () => void
   ) => {
     return (
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <label className="block text-sm font-medium text-zinc-300">
-            {label}
-          </label>
-          <div className="flex bg-zinc-950 rounded-lg p-1 border border-zinc-800">
-            <button
-              onClick={() => setInputType('link')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
-                inputType === 'link' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              Link
-            </button>
-            <button
-              onClick={() => setInputType('upload')}
-              className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
-                inputType === 'upload' ? 'bg-zinc-800 text-white' : 'text-zinc-500 hover:text-zinc-300'
-              }`}
-            >
-              Upload
-            </button>
-          </div>
-        </div>
-
-        {inputType === 'link' ? (
-          <input
-            type="text"
-            value={linkValue}
-            onChange={(e) => setLinkValue(e.target.value)}
-            placeholder="e.g., 'Bohemian Rhapsody' or YouTube link"
-            className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
-          />
-        ) : (
-          <div 
-            {...getRootProps()} 
-            className={`border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-6 text-center cursor-pointer transition-colors ${
-              isDragActive ? 'border-indigo-500 bg-indigo-500/5' : 
-              (song && song.type === 'file') ? 'border-zinc-700 bg-zinc-800/30' : 'border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800/30'
-            }`}
-          >
-            <input {...getInputProps()} />
-            {(song && song.type === 'file') ? (
-              <div className="flex items-center gap-3 w-full">
-                <div className="w-10 h-10 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
-                  <Music className="w-5 h-5" />
-                </div>
-                <div className="flex-1 text-left overflow-hidden">
-                  <p className="font-medium text-zinc-200 truncate text-sm">{song.file.name}</p>
-                  <p className="text-xs text-zinc-500">{(song.file.size / (1024 * 1024)).toFixed(2)} MB</p>
-                </div>
-                <button 
-                  onClick={(e) => { e.stopPropagation(); onRemoveFile(); }}
-                  className="p-2 hover:bg-zinc-700 rounded-full text-zinc-400 hover:text-white transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                <Upload className="w-5 h-5 text-zinc-400 mx-auto" />
-                <div>
-                  <p className="text-sm font-medium text-zinc-300">Drop audio or video file</p>
-                  <p className="text-xs text-zinc-500">MP3, WAV, MP4 up to 15MB</p>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      <InputSelector
+        label={label}
+        song={song}
+        inputType={inputType}
+        setInputType={setInputType}
+        linkValue={linkValue}
+        setLinkValue={setLinkValue}
+        getRootProps={getRootProps}
+        getInputProps={getInputProps}
+        isDragActive={isDragActive}
+        onRemoveFile={onRemoveFile}
+      />
     );
   };
 
@@ -1019,174 +791,21 @@ export default function App() {
 
       <AnimatePresence>
         {isSettingsOpen && (
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsSettingsOpen(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col"
-            >
-              <div className="p-6 border-b border-zinc-800 flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-semibold text-white">AI Configuration</h2>
-                  <p className="text-xs text-zinc-500 mt-1">Select your preferred AI provider and models.</p>
-                </div>
-                <button onClick={() => setIsSettingsOpen(false)} className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-colors">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <div className="p-6 space-y-6 overflow-y-auto max-h-[70vh] custom-scrollbar">
-                {/* Provider Toggle */}
-                <div>
-                  <label className="block text-xs font-medium text-zinc-500 uppercase tracking-wider mb-3">AI Provider</label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      onClick={() => setAiProvider('gemini')}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                        aiProvider === 'gemini' 
-                          ? 'border-indigo-500 bg-indigo-500/10 text-white' 
-                          : 'border-zinc-800 bg-zinc-950 text-zinc-500 hover:border-zinc-700'
-                      }`}
-                    >
-                      <Sparkles className={`w-6 h-6 ${aiProvider === 'gemini' ? 'text-indigo-400' : 'text-zinc-600'}`} />
-                      <span className="text-sm font-medium">Gemini API</span>
-                    </button>
-                    <button
-                      onClick={() => setAiProvider('openrouter')}
-                      className={`flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all ${
-                        aiProvider === 'openrouter' 
-                          ? 'border-indigo-500 bg-indigo-500/10 text-white' 
-                          : 'border-zinc-800 bg-zinc-950 text-zinc-500 hover:border-zinc-700'
-                      }`}
-                    >
-                      <ExternalLink className={`w-6 h-6 ${aiProvider === 'openrouter' ? 'text-indigo-400' : 'text-zinc-600'}`} />
-                      <span className="text-sm font-medium">OpenRouter</span>
-                    </button>
-                  </div>
-                </div>
-
-                {aiProvider === 'openrouter' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="space-y-4"
-                  >
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">OpenRouter API Key</label>
-                      <input
-                        type="password"
-                        value={openRouterKey}
-                        onChange={(e) => setOpenRouterKey(e.target.value)}
-                        placeholder="sk-or-v1-..."
-                        className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
-                      />
-                      <p className="text-[10px] text-zinc-600 mt-1.5 flex items-center gap-1">
-                        <AlertCircle className="w-3 h-3" /> Keys are stored locally in your browser.
-                      </p>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <label className="block text-xs font-medium text-zinc-500 uppercase tracking-wider">Model Selection</label>
-                        <button 
-                          onClick={fetchOpenRouterModels}
-                          disabled={isFetchingModels}
-                          className="text-[10px] text-indigo-400 hover:text-indigo-300 transition-colors flex items-center gap-1"
-                        >
-                          {isFetchingModels ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                          Refresh Models
-                        </button>
-                      </div>
-
-                      {/* Analysis Model */}
-                      <div>
-                        <label className="block text-xs font-medium text-zinc-400 mb-1">Analysis & Context Tasks</label>
-                        <p className="text-[10px] text-zinc-600 mb-2">Used for analyzing audio, parsing links, comparing songs, and structuring data.</p>
-                        <div className="relative group">
-                          <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-zinc-500 group-focus-within:text-indigo-400 transition-colors">
-                            <Search className="w-4 h-4" />
-                          </div>
-                          <input
-                            list="openrouter-models"
-                            value={openRouterAnalysisModel}
-                            onChange={(e) => setOpenRouterAnalysisModel(e.target.value)}
-                            placeholder="auto (gemini-3-flash-preview)"
-                            className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
-                          />
-                          <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-zinc-500">
-                            <ChevronDown className="w-4 h-4" />
-                          </div>
-                        </div>
-                        <p className="text-[10px] text-zinc-600 mt-1.5">
-                          Selected: <span className="text-zinc-400">{openRouterAnalysisModel === 'auto' ? 'google/gemini-3-flash-preview' : openRouterAnalysisModel}</span>
-                        </p>
-                      </div>
-
-                      {/* Creative Model */}
-                      <div>
-                        <label className="block text-xs font-medium text-zinc-400 mb-1">Creative & Generative Tasks</label>
-                        <p className="text-[10px] text-zinc-600 mb-2">Used for writing lyrics, punch-in rewrites, ghostwriting, and titling.</p>
-                        <div className="relative group">
-                          <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-zinc-500 group-focus-within:text-indigo-400 transition-colors">
-                            <Search className="w-4 h-4" />
-                          </div>
-                          <input
-                            list="openrouter-models"
-                            value={openRouterCreativeModel}
-                            onChange={(e) => setOpenRouterCreativeModel(e.target.value)}
-                            placeholder="auto (claude-3.7-sonnet)"
-                            className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-10 py-3 text-sm text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
-                          />
-                          <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-zinc-500">
-                            <ChevronDown className="w-4 h-4" />
-                          </div>
-                        </div>
-                        <p className="text-[10px] text-zinc-600 mt-1.5">
-                          Selected: <span className="text-zinc-400">{openRouterCreativeModel === 'auto' ? 'anthropic/claude-3.7-sonnet' : openRouterCreativeModel}</span>
-                        </p>
-                      </div>
-
-                      <datalist id="openrouter-models">
-                        <option value="auto">Auto (Use default model for this task type)</option>
-                        {availableModels.map(m => (
-                          <option key={m.id} value={m.id}>{m.name || m.id}</option>
-                        ))}
-                      </datalist>
-                    </div>
-                  </motion.div>
-                )}
-
-                {aiProvider === 'gemini' && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-xl"
-                  >
-                    <p className="text-sm text-indigo-300">
-                      Using the default <span className="font-semibold text-white">Gemini 3 Flash</span> models directly via the frontend SDK.
-                    </p>
-                  </motion.div>
-                )}
-              </div>
-
-              <div className="p-6 bg-zinc-950/50 border-t border-zinc-800 flex justify-end">
-                <button
-                  onClick={() => setIsSettingsOpen(false)}
-                  className="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-indigo-500/20"
-                >
-                  Apply Settings
-                </button>
-              </div>
-            </motion.div>
-          </div>
+          <AISettingsModal
+            isOpen={isSettingsOpen}
+            onClose={() => setIsSettingsOpen(false)}
+            aiProvider={aiProvider}
+            setAiProvider={setAiProvider}
+            openRouterKey={openRouterKey}
+            setOpenRouterKey={setOpenRouterKey}
+            openRouterAnalysisModel={openRouterAnalysisModel}
+            setOpenRouterAnalysisModel={setOpenRouterAnalysisModel}
+            openRouterCreativeModel={openRouterCreativeModel}
+            setOpenRouterCreativeModel={setOpenRouterCreativeModel}
+            availableModels={availableModels}
+            fetchOpenRouterModels={fetchOpenRouterModels}
+            isFetchingModels={isFetchingModels}
+          />
         )}
       </AnimatePresence>
 
@@ -1236,22 +855,11 @@ export default function App() {
               <LayoutDashboard className="w-4 h-4" />
               Studio
             </button>
-            <button
-              onClick={() => setActiveTab('youtube')}
-              className={`flex-1 min-w-[100px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-sm font-medium transition-all ${
-                activeTab === 'youtube' 
-                  ? 'bg-zinc-800 text-white shadow-sm' 
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50'
-              }`}
-            >
-              <Youtube className="w-4 h-4" />
-              YT Downloader
-            </button>
           </div>
         </div>
 
         <div className={activeTab === 'studio' ? "block -mx-6 lg:mx-0 h-[calc(100vh-140px)]" : "hidden"}>
-          <Studio aiConfig={currentAIConfig} />
+          <Studio aiConfig={currentAIConfig} prefill={studioPrefill} onClearPrefill={() => setStudioPrefill(null)} />
         </div>
 
         <div className={activeTab !== 'studio' ? "grid grid-cols-1 lg:grid-cols-12 gap-12" : "hidden"}>
@@ -1263,539 +871,519 @@ export default function App() {
                   "Song (Upload or Link)", analyzeSong, analyzeInputType, setAnalyzeInputType, analyzeLink, setAnalyzeLink,
                   getRootPropsAnalyze, getInputPropsAnalyze, isDragActiveAnalyze, () => setAnalyzeSong(null)
                 )}
-                
-                <div className="space-y-4">
-                  <label htmlFor="lyrics-theme" className="block text-sm font-medium text-zinc-300">
-                    Theme or Mood (Optional, for Lyrics)
-                  </label>
-                  <input
-                    id="lyrics-theme"
-                    type="text"
-                    value={lyricsTheme}
-                    onChange={(e) => setLyricsTheme(e.target.value)}
-                    placeholder="e.g., 'A bittersweet breakup in the rain' or 'Cyberpunk rebellion'"
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
-                  />
-                </div>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between gap-4 mb-2">
-                    <label htmlFor="lyricist-personality" className="text-[10px] font-black text-zinc-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                      <LayoutDashboard className="w-4 h-4 text-indigo-400" /> Lyricist Style Engine
-                    </label>
 
-                    {/* Mode switcher for blending */}
-                    <div className="flex bg-zinc-950 p-1 rounded-lg gap-1 border border-zinc-800/80">
-                      <button
-                        type="button"
-                        onClick={() => { setIsUsingJoystick(false); setIsUsingLayers(true); }}
-                        className={`px-2.5 py-1 rounded text-[8px] font-black uppercase tracking-wider transition-all ${!isUsingJoystick ? 'bg-zinc-800 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-400'}`}
-                        id="tab-discrete-layers"
-                      >
-                        Discrete
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setIsUsingJoystick(true); setIsUsingLayers(false); }}
-                        className={`px-2.5 py-1 rounded text-[8px] font-black uppercase tracking-wider transition-all ${isUsingJoystick ? 'bg-indigo-600/15 text-indigo-400 shadow-sm' : 'text-zinc-600 hover:text-zinc-400'}`}
-                        id="tab-joystick-layers"
-                      >
-                        Joystick
-                      </button>
-                    </div>
-                  </div>
-                  
-                  {/* Layered Preset Selectors or Joystick Control */}
-                  {!isUsingJoystick ? (
-                    <div className="space-y-4 mb-6">
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] font-black text-zinc-600 uppercase tracking-widest ml-1">Lane (Identity)</label>
-                          <select 
-                            value={selectedLaneId}
-                            onChange={(e) => {
-                              setSelectedLaneId(e.target.value);
-                              setIsUsingLayers(true);
-                            }}
-                            className="w-full bg-zinc-950 text-white border border-zinc-800 rounded-xl px-3 py-2 text-[10px] focus:outline-none focus:border-indigo-500 font-bold uppercase tracking-tight"
-                          >
-                            {STYLE_LANES.map(lane => <option key={lane.id} value={lane.id}>{lane.name}</option>)}
-                          </select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] font-black text-zinc-600 uppercase tracking-widest ml-1">Craft (Technique)</label>
-                          <select 
-                            value={selectedCraftId}
-                            onChange={(e) => {
-                              setSelectedCraftId(e.target.value);
-                              setIsUsingLayers(true);
-                            }}
-                            className="w-full bg-zinc-950 text-white border border-zinc-800 rounded-xl px-3 py-2 text-[10px] focus:outline-none focus:border-indigo-500 font-bold uppercase tracking-tight"
-                          >
-                            {CRAFT_LAYERS.map(craft => <option key={craft.id} value={craft.id}>{craft.name}</option>)}
-                          </select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <label className="text-[9px] font-black text-zinc-600 uppercase tracking-widest ml-1">Heat (Intensity)</label>
-                          <select 
-                            value={selectedHeatId}
-                            onChange={(e) => {
-                              setSelectedHeatId(e.target.value);
-                              setIsUsingLayers(true);
-                            }}
-                            className="w-full bg-zinc-950 text-white border border-zinc-800 rounded-xl px-3 py-2 text-[10px] focus:outline-none focus:border-indigo-500 font-bold uppercase tracking-tight"
-                          >
-                            {HEAT_MODIFIERS.map(heat => <option key={heat.id} value={heat.id}>{heat.name}</option>)}
-                          </select>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mb-6">
-                      <StyleJoystick
-                        onStyleBlend={(desc, rules) => {
-                          setJoystickBlendDescription(desc);
-                          setLyricistPersonality(rules);
-                          setActiveProfileId('');
-                        }}
-                      />
-                      {joystickBlendDescription && (
-                        <div className="mt-2 px-3 py-1.5 bg-indigo-500/5 border border-indigo-500/10 rounded-lg text-[8.5px] font-mono text-indigo-400 uppercase tracking-wider text-center">
-                          {joystickBlendDescription}
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Persona Profile Selection (User Saved Profiles) */}
-                  <div className="flex flex-wrap gap-2 mb-4">
-                    {profiles.length > 0 && (
-                      <div className="w-full mb-1">
-                        <span className="text-[9px] font-black text-zinc-600 uppercase tracking-widest ml-1">Standalone Presets</span>
-                      </div>
-                    )}
-                    {profiles.map(profile => (
-                      <button
-                        key={profile.id}
-                        onClick={() => handleProfileSelect(profile.id)}
-                        className={`px-4 py-1.5 rounded-xl text-[10px] font-black transition-all border ${
-                          activeProfileId === profile.id 
-                            ? 'bg-white text-black border-white shadow-xl' 
-                            : 'bg-zinc-900 border-zinc-800 text-zinc-500 hover:border-zinc-600 hover:text-zinc-300'
-                        }`}
-                      >
-                        {profile.name}
-                      </button>
-                    ))}
-                    {!isSavingProfile ? (
-                      <button
-                        onClick={() => setIsSavingProfile(true)}
-                        disabled={!lyricistPersonality.trim()}
-                        className="px-4 py-1.5 rounded-xl text-[10px] font-black bg-zinc-950 border border-zinc-800 text-zinc-600 hover:text-indigo-400 transition-all flex items-center gap-2 disabled:opacity-30"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> NEW ENGINE
-                      </button>
-                    ) : (
-                      <motion.div 
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="flex items-center gap-2 bg-zinc-950 px-3 py-1 rounded-xl border border-indigo-500 shadow-lg shadow-indigo-500/20"
-                      >
-                        <input
-                          type="text"
-                          value={newProfileName}
-                          onChange={(e) => setNewProfileName(e.target.value)}
-                          placeholder="Name..."
-                          className="bg-transparent border-none px-0 py-0.5 text-[10px] text-white focus:ring-0 w-20 font-bold uppercase"
-                          autoFocus
-                        />
-                        <button onClick={handleSaveNewProfile} disabled={!newProfileName.trim()} className="text-white hover:text-indigo-400">
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                        <button onClick={() => setIsSavingProfile(false)} className="text-zinc-600 hover:text-white">
-                          <RefreshCw className="w-3.5 h-3.5" />
-                        </button>
-                      </motion.div>
-                    )}
-                  </div>
-
-                  <textarea
-                    id="lyricist-personality"
-                    value={lyricistPersonality}
-                    onChange={(e) => handlePersonalityChange(e.target.value)}
-                    placeholder={activeProfileId ? "Refine your creative rules..." : "e.g., 'Write like a noir detective. Cinematic imagery. No rhyming metaphors.'"}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-2xl px-5 py-4 text-sm text-zinc-200 placeholder:text-zinc-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition-all min-h-[120px] custom-scrollbar shadow-inner"
-                  />
-                </div>
-                
-                  {/* Expert Settings / Songwriter Profile Options */}
-                  <div className="space-y-4 border-t border-zinc-800/50 pt-8 mt-4">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-500/5 flex items-center justify-center text-indigo-400">
-                          <Settings2 className="w-4 h-4" />
-                        </div>
-                        <h3 className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.2em]">Creative DNA Engine</h3>
-                      </div>
-                      
-                      {extractedProfile && (
-                        <div className="flex gap-2">
-                          <button
-                            onClick={handleDetectLyricalDNA}
-                            disabled={isDetectingLyrics}
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-600/10 border border-indigo-500/20 text-[9px] font-black text-indigo-400 hover:bg-indigo-600 hover:text-white transition-all uppercase tracking-widest disabled:opacity-50"
-                          >
-                            {isDetectingLyrics ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <Sparkles className="w-3 h-3 text-indigo-400" />
-                            )}
-                            Decrypt Lyrics DNA
-                          </button>
-
-                          <button
-                            onClick={handleAbstractDNA}
-                            disabled={isAbstracting}
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[9px] font-black text-indigo-400 hover:text-white hover:border-indigo-500/50 transition-all uppercase tracking-widest disabled:opacity-50 group"
-                          >
-                            {isAbstracting ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <GitCompare className="w-3 h-3 group-hover:rotate-180 transition-transform duration-500" />
-                            )}
-                            Abstraction Pass
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-6">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Rhyme Scheme</label>
-                          <select 
-                            value={rhymeComplexity} 
-                            onChange={(e) => setRhymeComplexity(e.target.value)}
-                            className="w-full bg-zinc-950 text-indigo-400 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-indigo-500 appearance-none font-bold"
-                          >
-                            <option value="default">NATURAL (AABB/ABAB)</option>
-                            <option value="slant">MODERN / SLANT RHYME</option>
-                            <option value="multi">COMPLEX / MULTI-SYLLABIC</option>
-                            <option value="narrative">FREE VERSE / NARRATIVE</option>
-                          </select>
-                        </div>
-                        <div className="space-y-2">
-                          <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Emotional Arc</label>
-                          <select 
-                            value={emotionalArc} 
-                            onChange={(e) => setEmotionalArc(e.target.value)}
-                            className="w-full bg-zinc-950 text-indigo-400 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-indigo-500 appearance-none font-bold"
-                          >
-                            <option value="static">STATIC (STABLE)</option>
-                            <option value="upward">UPWARD ARC (CLIMAX)</option>
-                            <option value="downward">DOWNWARD SPIRAL</option>
-                            <option value="waves">WAVES (OSCILLATING)</option>
-                            <option value="climax">CENTERED CLIMAX</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Instrumental Pacing</label>
-                          <select 
-                            value={instrumentalPacing} 
-                            onChange={(e) => setInstrumentalPacing(e.target.value)}
-                            className="w-full bg-zinc-950 text-indigo-400 border border-zinc-800 rounded-xl px-3 py-2.5 text-xs focus:outline-none focus:border-indigo-500 appearance-none font-bold"
-                          >
-                            <option value="default">STANDARD</option>
-                            <option value="balanced">BALANCED BREAKS</option>
-                            <option value="cinematic">CINEMATIC / SPACIOUS</option>
-                          </select>
-                        </div>
-                        <div className="space-y-2">
-                          <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Audio Tags</label>
-                          <button
-                            onClick={() => setInjectVocalTags(!injectVocalTags)}
-                            className={`w-full py-2.5 px-4 rounded-xl text-[10px] font-black transition-all border ${
-                              injectVocalTags 
-                                ? 'bg-indigo-500 text-white border-indigo-400 shadow-[0_0_15px_rgba(99,102,241,0.3)]' 
-                                : 'bg-zinc-950 border-zinc-800 text-zinc-600 hover:border-zinc-700'
-                            }`}
-                          >
-                            {injectVocalTags ? 'TAG_ENGINE_ON' : 'TAG_ENGINE_OFF'}
-                          </button>
-                        </div>
-                      </div>
-
-                      {extractedProfile ? (
-                        <>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Vocal Persona</label>
-                              <input type="text" value={extractedProfile.vocalPersona} onChange={(e) => updateProfileField('vocalPersona', e.target.value)} className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Emotional Tone</label>
-                              <input type="text" value={extractedProfile.emotionalTone} onChange={(e) => updateProfileField('emotionalTone', e.target.value)} className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Relationship</label>
-                              <input type="text" value={extractedProfile.relationshipDynamic || ''} onChange={(e) => updateProfileField('relationshipDynamic', e.target.value)} placeholder="Tension, intimacy..." className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Lyrical Density</label>
-                              <input type="text" value={extractedProfile.lyricalDensity || ''} onChange={(e) => updateProfileField('lyricalDensity', e.target.value)} placeholder="Sparse, dense..." className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                          </div>
-                          
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Environment</label>
-                              <input type="text" value={extractedProfile.environment || ''} onChange={(e) => updateProfileField('environment', e.target.value)} placeholder="Neon-drenched hallway..." className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Sensory Palette</label>
-                              <input type="text" value={extractedProfile.sensoryPalette || ''} onChange={(e) => updateProfileField('sensoryPalette', e.target.value)} placeholder="Ozone, cold rain..." className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Physical Motif</label>
-                              <input type="text" value={extractedProfile.physicalMotif || ''} onChange={(e) => updateProfileField('physicalMotif', e.target.value)} placeholder="Broken glass, leather..." className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                            <div className="space-y-2">
-                              <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Chorus Behavior</label>
-                              <input type="text" value={extractedProfile.chorusBehavior || ''} onChange={(e) => updateProfileField('chorusBehavior', e.target.value)} placeholder="Blunt, direct..." className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" />
-                            </div>
-                          </div>
-
-                          <div className="space-y-2">
-                             <div className="flex items-center justify-between pl-1">
-                               <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest">Lyrical DNA / Themes</label>
-                               <button
-                                 type="button"
-                                 onClick={handleDetectLyricalDNA}
-                                 disabled={isDetectingLyrics}
-                                 className="flex items-center gap-1 text-[8px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded transition-colors disabled:opacity-50"
-                               >
-                                 {isDetectingLyrics ? (
-                                   <>
-                                     <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                                     Decrypting...
-                                   </>
-                                 ) : (
-                                   <>
-                                     <Sparkles className="w-2.5 h-2.5" />
-                                     Decrypt Lyrics DNA
-                                   </>
-                                 )}
-                               </button>
-                             </div>
-                             <textarea 
-                               value={extractedProfile.lyricalTheme || ''} 
-                               onChange={(e) => updateProfileField('lyricalTheme', e.target.value)} 
-                               placeholder="Thematic analysis..." 
-                               className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors min-h-[80px]"
-                             />
-                           </div>
-                        </>
-                      ) : (
-                        <div className="p-6 border border-dashed border-zinc-800 rounded-2xl text-center">
-                          <p className="text-xs text-zinc-500 mb-4 font-bold uppercase tracking-widest">No Lyrical DNA Extracted</p>
-                          <button
-                            onClick={() => setExtractedProfile({
-                              vocalPersona: "New Artist",
-                              emotionalTone: "Nuanced",
-                              relationshipDynamic: "Complex",
-                              lyricalDensity: "Balanced",
-                              environment: "",
-                              sensoryPalette: "",
-                              physicalMotif: "",
-                              chorusBehavior: "",
-                              lyricalTheme: "",
-                              sonicDNA: { energy: 50, rhythmicComplexity: 50, emotionalDarkness: 50, vocalClarity: 50, productionPolish: 50 },
-                              visualPrompt: "",
-                              musicalPrompt: "",
-                              stylePrompt: ""
-                            })}
-                            className="bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white hover:border-zinc-600 px-6 py-2 rounded-xl text-[10px] font-black transition-all uppercase tracking-widest"
-                          >
-                            Initialize Studio DNA
-                          </button>
-                        </div>
-                      )}
-
-                      <div className="space-y-4">
-                        <div className="space-y-2">
-                          <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Visual Anchor / Seed Object</label>
-                          <input 
-                            type="text" 
-                            value={visualAnchor} 
-                            onChange={(e) => setVisualAnchor(e.target.value)} 
-                            placeholder="e.g., 'A cracked iPhone screen', 'A single red balloon'" 
-                            className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" 
-                          />
-                        </div>
-                        <div className="space-y-2">
-                          <label className="block text-[9px] font-black text-zinc-600 uppercase tracking-widest pl-1">Structural Blueprint</label>
-                          <input 
-                            type="text" 
-                            value={customStructure} 
-                            onChange={(e) => setCustomStructure(e.target.value)} 
-                            placeholder="e.g., '[Intro], [Verse 1], [Beat Drop], [Chorus]'" 
-                            className="w-full bg-zinc-950/30 border border-zinc-800/80 rounded-xl px-4 py-2 text-sm text-zinc-300 focus:outline-none focus:border-indigo-500 transition-colors" 
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={activeTab === 'compare' ? 'flex-1 flex flex-col justify-center gap-6' : 'hidden'}>
-                {renderInputSelector(
-                  "Song 1 (Target Sound)", compareSong1, compareInputType1, setCompareInputType1, compareLink1, setCompareLink1,
-                  getRootPropsCompare1, getInputPropsCompare1, isDragActiveCompare1, () => setCompareSong1(null)
-                )}
-                
-                <div className="relative flex items-center justify-center py-2">
-                  <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-zinc-800"></div>
-                  </div>
-                  <div className="relative bg-zinc-900/50 px-4 text-xs font-medium text-zinc-500 uppercase tracking-widest">
-                    VS
-                  </div>
-                </div>
-
-                {renderInputSelector(
-                  "Song 2 (Current Sound)", compareSong2, compareInputType2, setCompareInputType2, compareLink2, setCompareLink2,
-                  getRootPropsCompare2, getInputPropsCompare2, isDragActiveCompare2, () => setCompareSong2(null)
-                )}
-              </div>
-
-              <div className={activeTab === 'youtube' ? 'flex-1 flex flex-col justify-center gap-6' : 'hidden'}>
-                <div className="space-y-4">
-                  <label htmlFor="yt-link" className="block text-sm font-medium text-zinc-300">
-                    YouTube Video Link
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      id="yt-link"
-                      type="text"
-                      value={ytLink}
-                      onChange={(e) => setYtLink(e.target.value)}
-                      placeholder="https://youtube.com/watch?v=..."
-                      className="flex-1 bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all"
+                {((analyzeInputType === 'link' && analyzeLink.trim()) || (analyzeInputType === 'upload' && analyzeSong)) && (
+                  <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
+                    <WaveformVisualizer
+                      audioUrl={analyzeInputType === 'link' ? analyzeLink : null}
+                      fileName={(analyzeInputType === 'upload' && analyzeSong && analyzeSong.type === 'file') ? analyzeSong.file.name : analyzeLink}
+                      themeColor="indigo"
                     />
-                    <button
-                      onClick={handleFetchYtInfo}
-                      disabled={!ytLink.trim() || isFetchingYt}
-                      className="bg-zinc-800 hover:bg-zinc-700 text-white px-4 py-3 rounded-xl transition-colors disabled:opacity-50 flex items-center justify-center min-w-[100px]"
-                    >
-                      {isFetchingYt ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Fetch Info'}
-                    </button>
-                  </div>
-                </div>
-
-                {ytInfo && (
-                  <div className="bg-zinc-950/50 border border-zinc-800 rounded-xl p-4 flex gap-4 items-center">
-                    {ytInfo.thumbnail && (
-                      <img src={ytInfo.thumbnail} alt={ytInfo.title} className="w-24 h-auto rounded-lg object-cover" />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-zinc-200 font-medium truncate">{ytInfo.title}</h3>
-                      <p className="text-zinc-500 text-sm truncate">{ytInfo.author}</p>
-                    </div>
-                    <div className="flex gap-2">
-                       <button
-                        onClick={handleCaptureLive}
-                        disabled={isDownloading || isRecording}
-                        className="bg-zinc-900 hover:bg-zinc-800 text-zinc-400 p-4 rounded-2xl border border-zinc-800 transition-all active:scale-95 flex-shrink-0 disabled:opacity-50"
-                        title="Real-Time Stream Capture"
-                      >
-                        <Radio className="w-6 h-6" />
-                      </button>
-                      <button
-                        onClick={handleDownloadYt}
-                        disabled={isDownloading || isRecording}
-                        className="bg-gradient-to-br from-violet-600 to-purple-700 hover:from-violet-500 hover:to-purple-600 text-white p-4 rounded-2xl shadow-xl shadow-purple-500/20 transition-all active:scale-95 flex-shrink-0 disabled:opacity-50"
-                        title="Direct Studio Extraction"
-                      >
-                        {isDownloading || isRecording ? <Loader2 className="w-6 h-6 animate-spin" /> : <Download className="w-6 h-6" />}
-                      </button>
-                    </div>
                   </div>
                 )}
 
-                {isRecording && recordingInfo && (
-                  <motion.div 
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mt-6 p-6 bg-indigo-500/10 border border-indigo-500/20 rounded-2xl space-y-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-black text-indigo-400 uppercase tracking-widest leading-none">Studio Recording</p>
-                        <p className="text-sm font-bold text-white truncate max-w-[200px]">{recordingInfo.title}</p>
-                      </div>
+                {((analyzeInputType === 'link' && analyzeLink.trim()) || (analyzeInputType === 'upload' && analyzeSong)) && (
+                  <div className="flex gap-2 -mt-4">
+                    <button
+                      onClick={() => {
+                        setCompareInputType1(analyzeInputType);
+                        if (analyzeInputType === 'link') {
+                          setCompareLink1(analyzeLink);
+                        } else {
+                          setCompareSong1(analyzeSong);
+                        }
+                        setSuccess("Mapped active song as Song 1 for Comparison!");
+                      }}
+                      className="flex-1 py-1.5 px-2 rounded-xl bg-zinc-900 hover:bg-zinc-850 hover:text-indigo-400 text-[10px] font-black uppercase tracking-widest text-zinc-400 transition-colors border border-zinc-800/50"
+                    >
+                      → Song 1 (Compare)
+                    </button>
+                    <button
+                      onClick={() => {
+                        setCompareInputType2(analyzeInputType);
+                        if (analyzeInputType === 'link') {
+                          setCompareLink2(analyzeLink);
+                        } else {
+                          setCompareSong2(analyzeSong);
+                        }
+                        setSuccess("Mapped active song as Song 2 for Comparison!");
+                      }}
+                      className="flex-1 py-1.5 px-2 rounded-xl bg-zinc-900 hover:bg-zinc-850 hover:text-indigo-400 text-[10px] font-black uppercase tracking-widest text-zinc-400 transition-colors border border-zinc-800/50"
+                    >
+                      → Song 2 (Compare)
+                    </button>
+                  </div>
+                )}
+                
+                {/* Collapsible Accordion Configuration Panel */}
+                <div className="space-y-4 mt-4 border-t border-zinc-800/50 pt-6">
+                  
+                  {/* Section 1: Acoustic Blueprint */}
+                  <div className="border border-zinc-800/80 rounded-2xl bg-zinc-950/20 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => toggleSection('blueprint')}
+                      className="w-full flex items-center justify-between text-left text-xs font-black uppercase tracking-widest text-zinc-300 hover:text-white transition-colors px-5 py-4 bg-zinc-900/10"
+                    >
                       <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)]" />
-                        <span className="text-[10px] font-black text-red-500 uppercase tracking-widest">LIVE CAPTURE</span>
+                        <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>1. Creative Blueprint</span>
                       </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-[10px] text-zinc-400 font-bold uppercase">
-                        <span>Playback Progress</span>
-                        <span>{recordingProgress.toFixed(0)}%</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-zinc-900 rounded-full overflow-hidden">
-                        <motion.div 
-                          className="h-full bg-indigo-500 shadow-[0_0_10px_rgba(99,102,241,0.5)]"
-                          initial={{ width: 0 }}
-                          animate={{ width: `${recordingProgress}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex justify-between text-[10px] text-zinc-400 font-bold uppercase">
-                        <span>Signal Integrity</span>
-                        <span className={audioLevel > 5 ? "text-emerald-500" : "text-amber-500"}>
-                          {audioLevel > 5 ? "ACTIVE SIGNAL" : "NO SIGNAL DETECTED"}
-                        </span>
-                      </div>
-                      <div className="h-3 flex items-end gap-0.5 bg-zinc-900/50 p-0.5 rounded-lg overflow-hidden">
-                        {[...Array(24)].map((_, i) => (
-                          <motion.div
-                            key={i}
-                            className="flex-1 bg-indigo-400/30 rounded-t-sm"
-                            animate={{ 
-                              height: `${Math.max(10, (audioLevel / 100) * (60 + Math.random() * 40))}%`,
-                              backgroundColor: audioLevel > 5 ? 'rgb(129, 140, 248)' : 'rgba(129, 140, 248, 0.1)'
-                            }}
-                            transition={{ duration: 0.1 }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    
-                    <p className="text-[9px] text-zinc-500 text-center font-bold">
-                      DO NOT CLOSE THIS TAB. Audio is being captured in real-time.
-                    </p>
-
-                    <button
-                      onClick={() => (window as any).stopStudioRecording?.()}
-                      className="w-full py-2 bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-400 text-[10px] font-black uppercase tracking-widest rounded-xl transition-all"
-                    >
-                      Finalize & Save Recording
+                      <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-300 ${expandedSections.blueprint ? 'rotate-180 text-indigo-400' : ''}`} />
                     </button>
-                  </motion.div>
-                )}
+                    
+                    <AnimatePresence initial={false}>
+                      {expandedSections.blueprint && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2, ease: "easeInOut" }}
+                        >
+                          <div className="px-5 pb-5 pt-3 space-y-4 border-t border-zinc-900/50">
+                            <div className="space-y-2">
+                              <label htmlFor="lyrics-theme" className="block text-[10px] font-black text-zinc-500 uppercase tracking-widest pl-1">
+                                Theme or Mood (Optional)
+                              </label>
+                              <input
+                                id="lyrics-theme"
+                                type="text"
+                                value={lyricsTheme}
+                                onChange={(e) => setLyricsTheme(e.target.value)}
+                                placeholder="e.g., 'A bittersweet breakup in the rain' or 'Cyberpunk'"
+                                className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-4 py-2.5 text-xs text-zinc-200 placeholder:text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                              />
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-widest pl-1">Visual Anchor / Seed Object</label>
+                              <input 
+                                type="text" 
+                                value={visualAnchor} 
+                                onChange={(e) => setVisualAnchor(e.target.value)} 
+                                placeholder="e.g., 'A cracked iPhone screen', 'A single red balloon'" 
+                                className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-4 py-2.5 text-xs text-zinc-200 placeholder:text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all" 
+                              />
+                            </div>
+                            
+                            <div className="space-y-2">
+                              <label className="block text-[10px] font-black text-zinc-500 uppercase tracking-widest pl-1">Structural Blueprint</label>
+                              <input 
+                                type="text" 
+                                value={customStructure} 
+                                onChange={(e) => setCustomStructure(e.target.value)} 
+                                placeholder="e.g., '[Intro], [Verse 1], [Chorus]'" 
+                                className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-4 py-2.5 text-xs text-zinc-200 placeholder:text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all" 
+                              />
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Section 2: Lyricist Style Engine */}
+                  <div className="border border-zinc-800/80 rounded-2xl bg-zinc-950/20 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => toggleSection('lyricist')}
+                      className="w-full flex items-center justify-between text-left text-xs font-black uppercase tracking-widest text-zinc-300 hover:text-white transition-colors px-5 py-4 bg-zinc-900/10"
+                    >
+                      <div className="flex items-center gap-2">
+                        <LayoutDashboard className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>2. Lyricist Engine</span>
+                      </div>
+                      <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-300 ${expandedSections.lyricist ? 'rotate-180 text-indigo-400' : ''}`} />
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {expandedSections.lyricist && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2, ease: "easeInOut" }}
+                        >
+                          <div className="px-5 pb-5 pt-3 space-y-4 border-t border-zinc-900/50">
+                            <div className="flex items-center justify-between gap-4 mb-2">
+                              <span className="text-[10px] font-black text-zinc-500 uppercase tracking-widest">Blend Mode</span>
+                              <div className="flex bg-zinc-950 p-1 rounded-lg gap-1 border border-zinc-800/80">
+                                <button
+                                  type="button"
+                                  onClick={() => { setIsUsingJoystick(false); setIsUsingLayers(true); }}
+                                  className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider transition-all ${!isUsingJoystick ? 'bg-zinc-800 text-white' : 'text-zinc-600 hover:text-zinc-400'}`}
+                                >
+                                  Discrete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setIsUsingJoystick(true); setIsUsingLayers(false); }}
+                                  className={`px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider transition-all ${isUsingJoystick ? 'bg-indigo-600/20 text-indigo-400' : 'text-zinc-600 hover:text-zinc-400'}`}
+                                >
+                                  Joystick
+                                </button>
+                              </div>
+                            </div>
+
+                            {!isUsingJoystick ? (
+                              <div className="grid grid-cols-3 gap-2">
+                                <div className="space-y-1">
+                                  <label className="text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Identity</label>
+                                  <select 
+                                    value={selectedLaneId}
+                                    onChange={(e) => { setSelectedLaneId(e.target.value); setIsUsingLayers(true); }}
+                                    className="w-full bg-zinc-950 text-white border border-zinc-800 rounded-lg px-2 py-1.5 text-[9px] focus:outline-none focus:border-indigo-500 font-bold uppercase tracking-tight"
+                                  >
+                                    {STYLE_LANES.map(lane => <option key={lane.id} value={lane.id}>{lane.name}</option>)}
+                                  </select>
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Technique</label>
+                                  <select 
+                                    value={selectedCraftId}
+                                    onChange={(e) => { setSelectedCraftId(e.target.value); setIsUsingLayers(true); }}
+                                    className="w-full bg-zinc-950 text-white border border-zinc-800 rounded-lg px-2 py-1.5 text-[9px] focus:outline-none focus:border-indigo-500 font-bold uppercase tracking-tight"
+                                  >
+                                    {CRAFT_LAYERS.map(craft => <option key={craft.id} value={craft.id}>{craft.name}</option>)}
+                                  </select>
+                                </div>
+                                <div className="space-y-1">
+                                  <label className="text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Intensity</label>
+                                  <select 
+                                    value={selectedHeatId}
+                                    onChange={(e) => { setSelectedHeatId(e.target.value); setIsUsingLayers(true); }}
+                                    className="w-full bg-zinc-950 text-white border border-zinc-800 rounded-lg px-2 py-1.5 text-[9px] focus:outline-none focus:border-indigo-500 font-bold uppercase tracking-tight"
+                                  >
+                                    {HEAT_MODIFIERS.map(heat => <option key={heat.id} value={heat.id}>{heat.name}</option>)}
+                                  </select>
+                                </div>
+                              </div>
+                            ) : (
+                              <div>
+                                <StyleJoystick
+                                  onStyleBlend={(desc, rules) => {
+                                    setJoystickBlendDescription(desc);
+                                    setLyricistPersonality(rules);
+                                    setActiveProfileId('');
+                                  }}
+                                />
+                                {joystickBlendDescription && (
+                                  <div className="mt-2 px-3 py-1.5 bg-indigo-500/5 border border-indigo-500/10 rounded-lg text-[8.5px] font-mono text-indigo-400 uppercase tracking-wider text-center">
+                                    {joystickBlendDescription}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Preset Manager & Saved Presets */}
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {profiles.map(profile => (
+                                <button
+                                  key={profile.id}
+                                  onClick={() => handleProfileSelect(profile.id)}
+                                  className={`px-2.5 py-1 rounded-lg text-[9px] font-black border transition-all ${
+                                    activeProfileId === profile.id 
+                                      ? 'bg-white text-black border-white shadow-md' 
+                                      : 'bg-zinc-950 border-zinc-800/80 text-zinc-500 hover:text-zinc-300'
+                                  }`}
+                                >
+                                  {profile.name}
+                                </button>
+                              ))}
+                              {!isSavingProfile ? (
+                                <button
+                                  onClick={() => setIsSavingProfile(true)}
+                                  disabled={!lyricistPersonality.trim()}
+                                  className="px-2.5 py-1 rounded-lg text-[9px] font-black bg-zinc-950 border border-zinc-800/80 text-zinc-600 hover:text-indigo-400 transition-all flex items-center gap-1 disabled:opacity-30"
+                                >
+                                  <Plus className="w-3 h-3" /> SAVE AS PRESET
+                                </button>
+                              ) : (
+                                <div className="flex items-center gap-1 bg-zinc-950 px-2 py-1 rounded-lg border border-indigo-500 shadow-md">
+                                  <input
+                                    type="text"
+                                    value={newProfileName}
+                                    onChange={(e) => setNewProfileName(e.target.value)}
+                                    placeholder="Name..."
+                                    className="bg-transparent border-none px-0 py-0.5 text-[9px] text-white focus:ring-0 w-16 font-bold uppercase"
+                                    autoFocus
+                                  />
+                                  <button onClick={handleSaveNewProfile} disabled={!newProfileName.trim()} className="text-white hover:text-indigo-400">
+                                    <Check className="w-3 h-3" />
+                                  </button>
+                                  <button onClick={() => setIsSavingProfile(false)} className="text-zinc-600 hover:text-white">
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="space-y-1">
+                              <label htmlFor="lyricist-personality" className="block text-[10px] font-black text-zinc-500 uppercase tracking-widest pl-1">Creative Guidelines / Personality</label>
+                              <textarea
+                                id="lyricist-personality"
+                                value={lyricistPersonality}
+                                onChange={(e) => handlePersonalityChange(e.target.value)}
+                                placeholder="e.g., 'Write like a noir detective. Cinematic imagery. No rhyming metaphors.'"
+                                className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-4 py-2.5 text-xs text-zinc-200 placeholder:text-zinc-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all min-h-[90px] custom-scrollbar"
+                              />
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Section 3: Steering Signals & Output */}
+                  <div className="border border-zinc-800/80 rounded-2xl bg-zinc-950/20 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => toggleSection('creativeDna')}
+                      className="w-full flex items-center justify-between text-left text-xs font-black uppercase tracking-widest text-zinc-300 hover:text-white transition-colors px-5 py-4 bg-zinc-900/10"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Settings2 className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>3. Steering Signals</span>
+                      </div>
+                      <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-300 ${expandedSections.creativeDna ? 'rotate-180 text-indigo-400' : ''}`} />
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {expandedSections.creativeDna && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2, ease: "easeInOut" }}
+                        >
+                          <div className="px-5 pb-5 pt-3 space-y-4 border-t border-zinc-900/50">
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Rhyme Scheme</label>
+                                <select 
+                                  value={rhymeComplexity} 
+                                  onChange={(e) => setRhymeComplexity(e.target.value)}
+                                  className="w-full bg-zinc-950 text-indigo-400 border border-zinc-800 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 font-bold"
+                                >
+                                  <option value="default">NATURAL (AABB/ABAB)</option>
+                                  <option value="slant">MODERN / SLANT RHYME</option>
+                                  <option value="multi">COMPLEX / MULTI-SYLLABIC</option>
+                                  <option value="narrative">FREE VERSE / NARRATIVE</option>
+                                </select>
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Emotional Arc</label>
+                                <select 
+                                  value={emotionalArc} 
+                                  onChange={(e) => setEmotionalArc(e.target.value)}
+                                  className="w-full bg-zinc-950 text-indigo-400 border border-zinc-800 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 font-bold"
+                                >
+                                  <option value="static">STATIC (STABLE)</option>
+                                  <option value="upward">UPWARD ARC (CLIMAX)</option>
+                                  <option value="downward">DOWNWARD SPIRAL</option>
+                                  <option value="waves">WAVES (OSCILLATING)</option>
+                                  <option value="climax">CENTERED CLIMAX</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                              <div className="space-y-1">
+                                <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Instrumental Pacing</label>
+                                <select 
+                                  value={instrumentalPacing} 
+                                  onChange={(e) => setInstrumentalPacing(e.target.value)}
+                                  className="w-full bg-zinc-950 text-indigo-400 border border-zinc-800 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 font-bold"
+                                >
+                                  <option value="default">STANDARD</option>
+                                  <option value="balanced">BALANCED BREAKS</option>
+                                  <option value="cinematic">CINEMATIC / SPACIOUS</option>
+                                </select>
+                              </div>
+                              <div className="space-y-1">
+                                <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Audio Tags</label>
+                                <button
+                                  type="button"
+                                  onClick={() => setInjectVocalTags(!injectVocalTags)}
+                                  className={`w-full py-2 px-3 rounded-xl text-[10px] font-black transition-all border ${
+                                    injectVocalTags 
+                                      ? 'bg-indigo-500 text-white border-indigo-400 shadow-[0_0_10px_rgba(99,102,241,0.3)]' 
+                                      : 'bg-zinc-950 border-zinc-800 text-zinc-600 hover:border-zinc-700'
+                                  }`}
+                                >
+                                  {injectVocalTags ? 'TAG_ENGINE_ON' : 'TAG_ENGINE_OFF'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Section 4: Vocal & Aesthetic Profile */}
+                  <div className="border border-zinc-800/80 rounded-2xl bg-zinc-950/20 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => toggleSection('vocalAesthetic')}
+                      className="w-full flex items-center justify-between text-left text-xs font-black uppercase tracking-widest text-zinc-300 hover:text-white transition-colors px-5 py-4 bg-zinc-900/10"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Music className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>4. Vocal & Aesthetic Profile</span>
+                      </div>
+                      <ChevronDown className={`w-4 h-4 text-zinc-500 transition-transform duration-300 ${expandedSections.vocalAesthetic ? 'rotate-180 text-indigo-400' : ''}`} />
+                    </button>
+
+                    <AnimatePresence initial={false}>
+                      {expandedSections.vocalAesthetic && (
+                        <motion.div
+                          initial={{ opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          exit={{ opacity: 0, height: 0 }}
+                          transition={{ duration: 0.2, ease: "easeInOut" }}
+                        >
+                          <div className="px-5 pb-5 pt-3 space-y-4 border-t border-zinc-900/50">
+                            {extractedProfile ? (
+                              <>
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Vocal Persona</label>
+                                    <input type="text" value={extractedProfile.vocalPersona} onChange={(e) => updateProfileField('vocalPersona', e.target.value)} className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Emotional Tone</label>
+                                    <input type="text" value={extractedProfile.emotionalTone} onChange={(e) => updateProfileField('emotionalTone', e.target.value)} className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Relationship Dynamic</label>
+                                    <input type="text" value={extractedProfile.relationshipDynamic || ''} onChange={(e) => updateProfileField('relationshipDynamic', e.target.value)} placeholder="Tension..." className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Lyrical Density</label>
+                                    <input type="text" value={extractedProfile.lyricalDensity || ''} onChange={(e) => updateProfileField('lyricalDensity', e.target.value)} placeholder="Sparse..." className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Environment</label>
+                                    <input type="text" value={extractedProfile.environment || ''} onChange={(e) => updateProfileField('environment', e.target.value)} placeholder="Neon hallway..." className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Sensory Palette</label>
+                                    <input type="text" value={extractedProfile.sensoryPalette || ''} onChange={(e) => updateProfileField('sensoryPalette', e.target.value)} placeholder="Ozone, rain..." className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3">
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Physical Motif</label>
+                                    <input type="text" value={extractedProfile.physicalMotif || ''} onChange={(e) => updateProfileField('physicalMotif', e.target.value)} placeholder="Silver locket, fog..." className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                  <div className="space-y-1">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Chorus Behavior</label>
+                                    <input type="text" value={extractedProfile.chorusBehavior || ''} onChange={(e) => updateProfileField('chorusBehavior', e.target.value)} placeholder="Blunt..." className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500" />
+                                  </div>
+                                </div>
+
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between">
+                                    <label className="block text-[8px] font-black text-zinc-600 uppercase tracking-widest pl-1">Lyrical Themes</label>
+                                    <button
+                                      type="button"
+                                      onClick={handleDetectLyricalDNA}
+                                      disabled={isDetectingLyrics}
+                                      className="flex items-center gap-1 text-[8px] font-black text-indigo-400 hover:text-indigo-300 uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded transition-colors disabled:opacity-50"
+                                    >
+                                      {isDetectingLyrics ? 'Decrypting...' : 'Decrypt Lyrics DNA'}
+                                    </button>
+                                  </div>
+                                  <textarea 
+                                    value={extractedProfile.lyricalTheme || ''} 
+                                    onChange={(e) => updateProfileField('lyricalTheme', e.target.value)} 
+                                    placeholder="Thematic analysis..." 
+                                    className="w-full bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500 min-h-[60px]"
+                                  />
+                                </div>
+                              </>
+                            ) : (
+                              <div className="py-4 text-center">
+                                <p className="text-[10px] text-zinc-600 uppercase font-black tracking-widest mb-3">No Active Profile</p>
+                                <button
+                                  type="button"
+                                  onClick={() => setExtractedProfile({
+                                    vocalPersona: "New Artist",
+                                    emotionalTone: "Nuanced",
+                                    relationshipDynamic: "Complex",
+                                    lyricalDensity: "Balanced",
+                                    environment: "",
+                                    sensoryPalette: "",
+                                    physicalMotif: "",
+                                    chorusBehavior: "",
+                                    lyricalTheme: "",
+                                    sonicDNA: { energy: 50, rhythmicComplexity: 50, emotionalDarkness: 50, vocalClarity: 50, productionPolish: 50 },
+                                    visualPrompt: "",
+                                    musicalPrompt: "",
+                                    stylePrompt: ""
+                                  })}
+                                  className="bg-zinc-900 border border-zinc-800 hover:border-zinc-700 text-zinc-400 hover:text-white px-4 py-2 rounded-xl text-[9px] font-black transition-all uppercase tracking-widest"
+                                >
+                                  Initialize Profile
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                </div>
               </div>
+
+                <div className={activeTab === 'compare' ? 'flex-1 flex flex-col justify-center' : 'hidden'}>
+                  <CompareView
+                    compareSong1={compareSong1}
+                    compareSong2={compareSong2}
+                    compareInputType1={compareInputType1}
+                    compareInputType2={compareInputType2}
+                    compareLink1={compareLink1}
+                    compareLink2={compareLink2}
+                    setCompareSong1={setCompareSong1}
+                    setCompareSong2={setCompareSong2}
+                    setCompareInputType1={setCompareInputType1}
+                    setCompareInputType2={setCompareInputType2}
+                    setCompareLink1={setCompareLink1}
+                    setCompareLink2={setCompareLink2}
+                    isAnalyzing={isAnalyzing}
+                    currentAction={currentAction}
+                    onCompare={() => handleAnalyzeAction('compare')}
+                    onAnalyzeSong1={() => {
+                      setAnalyzeInputType(compareInputType1);
+                      if (compareInputType1 === 'link') {
+                        setAnalyzeLink(compareLink1);
+                      } else {
+                        setAnalyzeSong(compareSong1);
+                      }
+                      setActiveTab('analyze');
+                      setSuccess("Mapped Song 1 for DNA Extraction & Lyrical Analysis!");
+                    }}
+                    onAnalyzeSong2={() => {
+                      setAnalyzeInputType(compareInputType2);
+                      if (compareInputType2 === 'link') {
+                        setAnalyzeLink(compareLink2);
+                      } else {
+                        setAnalyzeSong(compareSong2);
+                      }
+                      setActiveTab('analyze');
+                      setSuccess("Mapped Song 2 for DNA Extraction & Lyrical Analysis!");
+                    }}
+                  />
+                </div>
 
               {activeTab === 'analyze' && (
                 <div className="mt-6 flex flex-col gap-3">
@@ -1859,25 +1447,7 @@ export default function App() {
                   )}
                 </div>
               )}
-              {activeTab === 'compare' && (
-                <div className="mt-6">
-                  <button
-                    onClick={() => handleAnalyzeAction('compare')}
-                    disabled={
-                      isAnalyzing || 
-                      (compareInputType1 === 'link' && !compareLink1.trim()) || (compareInputType1 === 'upload' && !compareSong1) ||
-                      (compareInputType2 === 'link' && !compareLink2.trim()) || (compareInputType2 === 'upload' && !compareSong2)
-                    }
-                    className="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-medium py-3 px-4 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                  >
-                    {isAnalyzing && currentAction === 'compare' ? (
-                      <><Loader2 className="w-5 h-5 animate-spin" /> Comparing...</>
-                    ) : (
-                      <><GitCompare className="w-5 h-5" /> Compare Songs</>
-                    )}
-                  </button>
-                </div>
-              )}
+
             </div>
             
             {error && (
@@ -1933,473 +1503,58 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-16 animate-in fade-in duration-1000">
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-6 px-4">
-                      <div className="flex items-center gap-6">
-                        <div className="w-14 h-14 rounded-2xl bg-indigo-500/5 flex items-center justify-center text-indigo-400 border border-indigo-500/10 shadow-inner">
-                           {generatedLyrics && !result ? <FileText className="w-7 h-7" /> : <Library className="w-7 h-7" />}
-                        </div>
-                        <div>
-                          <h2 className="text-3xl font-black text-white tracking-tighter leading-none">
-                            {generatedLyrics && !result ? 'LYRIC OPS' : generatedLyrics && result ? 'STUDIO DUMP' : 'SONIC REPORT'}
-                          </h2>
-                          <p className="text-[10px] text-zinc-500 mt-2 uppercase tracking-[0.3em] font-black">Ref: {songTitle || 'External Signal'}</p>
-                        </div>
-                      </div>
-                      <button onClick={handleReset} className="px-6 py-2.5 bg-zinc-950 hover:bg-zinc-900 text-zinc-500 hover:text-white rounded-full text-[10px] font-black uppercase tracking-widest border border-zinc-900 transition-all active:scale-95">Reset Session</button>
-                    </div>
-                    {/* Dashboard Modules */}
-                    <div className="space-y-16">
-                      {/* Analysis Block */}
-                      {result && (
-                        <motion.div 
-                          initial={{ opacity: 0, y: 20 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="bg-zinc-900/30 border border-white/[0.03] rounded-[48px] p-12 glass-card shadow-3xl relative group overflow-hidden"
-                        >
-                           <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-600/5 blur-[100px] -mr-32 -mt-32" />
-                           <div className="absolute top-6 right-6 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button 
-                              onClick={() => handleCopy(result, 'report')}
-                              className="p-3 bg-zinc-950 border border-zinc-900 rounded-[20px] text-zinc-600 hover:text-indigo-400 transition-all shadow-xl"
-                            >
-                              {copiedId === 'report' ? <Check className="w-5 h-5 text-green-500" /> : <Copy className="w-5 h-5" />}
-                            </button>
-                          </div>
-                          <div className="prose prose-invert prose-indigo max-w-none prose-p:leading-relaxed prose-headings:text-white prose-a:text-indigo-400 lg:prose-xl font-medium text-zinc-300">
-                             <ReactMarkdown>{result}</ReactMarkdown>
-                          </div>
-                        </motion.div>
-                      )}
+                  <AnalyzeResultView
+                    result={result}
+                    extractedProfile={extractedProfile}
+                    copiedId={copiedId}
+                    generatedLyrics={generatedLyrics}
+                    lyricsExcerpt={lyricsExcerpt}
+                    songTitle={songTitle}
+                    moodVisualUrl={moodVisualUrl}
+                    isGeneratingMoodVisual={isGeneratingMoodVisual}
+                    isDetectingLyrics={isDetectingLyrics}
+                    detectedLyrics={detectedLyrics}
+                    lyricalDNADecryption={lyricalDNADecryption}
+                    lyricsPrompt={lyricsPrompt}
+                    isGeneratingRewrite={isGeneratingRewrite}
+                    rewritingSegmentIndex={rewritingSegmentIndex}
+                    editingSegmentIndex={editingSegmentIndex}
+                    rewriteInstruction={rewriteInstruction}
+                    rewriteOptions={rewriteOptions}
+                    segmentEditValue={segmentEditValue}
+                    isGeneratingTitle={isGeneratingTitle}
+                    isGhostwriting={isGhostwriting}
+                    isBoothMode={isBoothMode}
 
-                      {/* Visual Content Block */}
-                      {extractedProfile?.sonicDNA && (
-                        <div className="grid grid-cols-1 xl:grid-cols-2 gap-12">
-                          <motion.div
-                            initial={{ opacity: 0, x: -30 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            className="bg-zinc-900/30 border border-white/[0.03] rounded-[48px] p-10 glass-card"
-                          >
-                            <div className="flex items-center gap-4 mb-10">
-                              <div className="w-12 h-12 rounded-2xl bg-orange-500/5 flex items-center justify-center text-orange-400 border border-orange-500/10">
-                                <Activity className="w-6 h-6" />
-                              </div>
-                              <h3 className="text-[10px] font-black text-white uppercase tracking-[0.3em]">Sonic Signature</h3>
-                            </div>
-                            <div className="aspect-square flex items-center justify-center">
-                              <SonicRadarChart data={extractedProfile.sonicDNA} />
-                            </div>
-                          </motion.div>
-
-                          <motion.div
-                            initial={{ opacity: 0, x: 30 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            className="bg-zinc-900/30 border border-white/[0.03] rounded-[48px] p-10 glass-card flex flex-col"
-                          >
-                             <div className="flex items-center gap-4 mb-10">
-                              <div className="w-12 h-12 rounded-2xl bg-purple-500/5 flex items-center justify-center text-purple-400 border border-purple-500/10">
-                                <Monitor className="w-6 h-6" />
-                              </div>
-                              <h3 className="text-[10px] font-black text-white uppercase tracking-[0.3em]">Visual DNA</h3>
-                            </div>
-                            
-                            <div className="flex-1 flex flex-col justify-center gap-6 min-h-[380px]">
-                              {!moodVisualUrl ? (
-                                <div className="flex-1 bg-zinc-950/20 border-2 border-dashed border-zinc-900 rounded-[32px] flex flex-col items-center justify-center p-12 text-center group/art">
-                                  <p className="text-xs text-zinc-600 mb-8 font-serif leading-loose px-8">"{extractedProfile.visualPrompt}"</p>
-                                  <button
-                                    onClick={handleGenerateVisual}
-                                    disabled={isGeneratingMoodVisual}
-                                    className="px-10 py-4 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-black uppercase tracking-[0.2em] rounded-full transition-all shadow-2xl shadow-indigo-500/20 disabled:opacity-50 active:scale-95 flex items-center gap-3"
-                                  >
-                                    {isGeneratingMoodVisual ? <><Loader2 className="w-4 h-4 animate-spin" /> RENDER_IN_PROGRESS</> : <><Sparkles className="w-4 h-4" /> GENERATE_ART</>}
-                                  </button>
-                                </div>
-                              ) : (
-                                <div className="relative group aspect-square rounded-[32px] overflow-hidden shadow-3xl border border-white/[0.05]">
-                                  <img src={moodVisualUrl} alt="Visual" className="w-full h-full object-cover grayscale-[0.2] transition-all duration-1000 group-hover:scale-110 group-hover:grayscale-0" />
-                                  <div className="absolute inset-0 bg-zinc-950/80 opacity-0 group-hover:opacity-100 transition-all duration-500 flex flex-col items-center justify-center p-12 text-center backdrop-blur-md">
-                                    <button
-                                      onClick={() => handleCopy(moodVisualUrl, 'moodImg')}
-                                      className="bg-white text-black px-10 py-4 rounded-full text-xs font-black uppercase tracking-widest transition-all shadow-2xl"
-                                    >
-                                      Copy Visual Link
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </motion.div>
-                        </div>
-                      )}
-                      
-                      {/* Lyrical DNA / Lyrics Block */}
-                      {(isDetectingLyrics || detectedLyrics || lyricalDNADecryption) && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 30 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="bg-zinc-900/30 border border-white/[0.03] rounded-[48px] p-10 glass-card space-y-10"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <div className="w-12 h-12 rounded-2xl bg-indigo-500/5 flex items-center justify-center text-indigo-400 border border-indigo-500/10">
-                                <FileText className="w-6 h-6" />
-                              </div>
-                              <div>
-                                <h3 className="text-[10px] font-black text-white uppercase tracking-[0.3em]">Decrypted Lyrical DNA & Lyrics</h3>
-                                <p className="text-[9px] text-zinc-500 uppercase tracking-widest mt-1">Authentic Lyrics Extraction + Technical Lyricist Breakdown</p>
-                              </div>
-                            </div>
-                            
-                            <div className="flex gap-2">
-                              {detectedLyrics && (
-                                <button
-                                  onClick={() => handleCopy(detectedLyrics, 'original-lyrics')}
-                                  className="px-4 py-2 bg-zinc-950 border border-zinc-900 rounded-xl text-zinc-500 hover:text-white transition-all text-[10px] font-bold uppercase tracking-wider flex items-center gap-2"
-                                >
-                                  {copiedId === 'original-lyrics' ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-                                  Copy Lyrics
-                                </button>
-                              )}
-                              
-                              {lyricalDNADecryption && (
-                                <button
-                                  onClick={() => handleCopy(lyricalDNADecryption, 'lyrical-dna')}
-                                  className="px-4 py-2 bg-zinc-950 border border-zinc-900 rounded-xl text-zinc-500 hover:text-white transition-all text-[10px] font-bold uppercase tracking-wider flex items-center gap-2"
-                                >
-                                  {copiedId === 'lyrical-dna' ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-                                  Copy DNA Report
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          {isDetectingLyrics ? (
-                            <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
-                              <Loader2 className="w-10 h-10 animate-spin text-indigo-500" />
-                              <div className="space-y-1">
-                                <p className="text-sm font-bold text-zinc-300 uppercase tracking-widest animate-pulse">Decrypting Lyrical DNA...</p>
-                                <p className="text-xs text-zinc-500 max-w-sm mx-auto leading-relaxed">Scouring standard references via Google Search to identify authentic lyrics, analyze metrics, and decode rhyme patterns.</p>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-                              {/* Detected Lyrics Column */}
-                              <div className="space-y-4 border-r border-zinc-800/30 pr-0 lg:pr-10">
-                                <div className="flex items-center gap-2">
-                                  <Music className="w-4 h-4 text-indigo-400" />
-                                  <h4 className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Identified Lyrical Transcript</h4>
-                                </div>
-                                <div className="p-8 bg-zinc-950/40 border border-white/[0.02] rounded-[32px] max-h-[500px] overflow-y-auto custom-scrollbar">
-                                  <p className="text-sm text-zinc-400 leading-relaxed font-serif whitespace-pre-line select-text">
-                                    {detectedLyrics || "No lyrics detected."}
-                                  </p>
-                                </div>
-                              </div>
-
-                              {/* Lyrical DNA Column */}
-                              <div className="space-y-4">
-                                <div className="flex items-center gap-2">
-                                  <Sparkles className="w-4 h-4 text-purple-400" />
-                                  <h4 className="text-[10px] font-black text-zinc-400 uppercase tracking-widest">Creative DNA Decryption</h4>
-                                </div>
-                                <div className="p-8 bg-zinc-950/40 border border-white/[0.02] rounded-[32px] max-h-[500px] overflow-y-auto custom-scrollbar prose prose-invert prose-indigo max-w-none prose-sm leading-relaxed text-zinc-300">
-                                  <ReactMarkdown>{lyricalDNADecryption || "Waiting for decryption..."}</ReactMarkdown>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-                        </motion.div>
-                      )}
-                      
-                      {/* AI Generator Suite */}
-                      {(extractedProfile?.musicalPrompt || extractedProfile?.stylePrompt) && (
-                        <motion.div
-                          initial={{ opacity: 0, y: 30 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="bg-zinc-900/30 border border-white/[0.03] rounded-[48px] p-10 glass-card space-y-12"
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <div className="w-12 h-12 rounded-2xl bg-indigo-500/5 flex items-center justify-center text-indigo-400 border border-indigo-500/10">
-                                <Sparkles className="w-6 h-6" />
-                              </div>
-                              <h3 className="text-[10px] font-black text-white uppercase tracking-[0.3em]">AI Generator Suite</h3>
-                            </div>
-                            <p className="text-[10px] text-zinc-500 uppercase tracking-widest font-black">Optimized for Suno / Udio</p>
-                          </div>
-
-                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
-                            {extractedProfile.musicalPrompt && (
-                              <div className="space-y-6">
-                                <div className="flex items-center justify-between">
-                                  <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Master Musical DNA</h4>
-                                  <button
-                                    onClick={() => handleCopy(extractedProfile.musicalPrompt, 'music-gen')}
-                                    className="p-3 hover:bg-zinc-950 rounded-2xl text-zinc-600 hover:text-white transition-all"
-                                  >
-                                    {copiedId === 'music-gen' ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
-                                  </button>
-                                </div>
-                                <div className="p-8 bg-zinc-950/40 border border-white/[0.02] rounded-3xl min-h-[160px] max-h-[300px] overflow-y-auto">
-                                  <p className="text-xs text-zinc-500 font-mono leading-relaxed">{extractedProfile.musicalPrompt}</p>
-                                </div>
-                              </div>
-                            )}
-
-                            {extractedProfile.stylePrompt && (
-                              <div className="space-y-6">
-                                <div className="flex items-center justify-between">
-                                  <h4 className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Style Tag Payload</h4>
-                                  <button
-                                    onClick={() => handleCopy(extractedProfile.stylePrompt, 'style-gen')}
-                                    className="p-3 hover:bg-zinc-950 rounded-2xl text-zinc-600 hover:text-white transition-all"
-                                  >
-                                    {copiedId === 'style-gen' ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
-                                  </button>
-                                </div>
-                                <div className="p-8 bg-zinc-950/40 border border-white/[0.02] rounded-3xl min-h-[160px] flex items-center">
-                                  <p className="text-lg font-black text-indigo-400 leading-tight uppercase tracking-tight">{extractedProfile.stylePrompt}</p>
-                                </div>
-                                <p className="text-[9px] text-zinc-600 uppercase tracking-widest">Perfect for the 'Style' field in custom mode.</p>
-                              </div>
-                            )}
-                          </div>
-                        </motion.div>
-                      )}
-                    </div>
-
-                    {generatedLyrics && result && <div className="w-full h-px bg-zinc-800/30"></div>}
-
-                    {/* Lyrics Block */}
-                    {generatedLyrics && (
-                      <motion.div 
-                        initial={{ opacity: 0, y: 30 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="space-y-16"
-                      >
-                         {lyricsExcerpt && (
-                          <div className="bg-indigo-500/5 border border-indigo-500/10 p-10 rounded-[48px] animate-in fade-in slide-in-from-bottom-4 duration-1000">
-                            <div className="flex items-center gap-3 mb-6">
-                              <div className="w-8 h-8 rounded-full bg-indigo-500/10 flex items-center justify-center">
-                                <Sparkles className="w-4 h-4 text-indigo-400" />
-                              </div>
-                              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-400">
-                                The Narrative Core
-                              </h4>
-                            </div>
-                            <p className="text-xl text-zinc-300 leading-relaxed italic font-light font-serif">
-                              "{lyricsExcerpt}"
-                            </p>
-                          </div>
-                        )}
-
-                         <div className="bg-zinc-900/30 border border-white/[0.03] rounded-[48px] px-12 py-10 glass-card flex flex-col md:flex-row items-center justify-between gap-10">
-                          <div className="flex items-center gap-10">
-                            <div className="w-20 h-20 rounded-[28px] bg-white/[0.03] flex items-center justify-center shadow-2xl border border-white/[0.05]">
-                               <Music className="w-10 h-10 text-glow text-indigo-400" />
-                            </div>
-                            <div>
-                              <p className="text-[10px] text-indigo-500 uppercase tracking-[0.4em] font-black mb-2">Lead Vocal Pipeline</p>
-                              <h3 className="text-4xl font-black text-white tracking-tighter leading-none uppercase">{songTitle || "UNTITLED MASTER"}</h3>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-4">
-                            <button 
-                              onClick={() => handleCopy(songTitle, 'title')}
-                              className="p-5 bg-zinc-950 border border-zinc-900 rounded-[24px] text-zinc-500 hover:text-white transition-all shadow-2xl"
-                            >
-                              {copiedId === 'title' ? <Check className="w-6 h-6 text-green-500" /> : <Copy className="w-6 h-6" />}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Real-time Rhythmic Syllable Matrix Grid */}
-                        <div className="px-6">
-                          <MetricGrid lyricsText={generatedLyrics.map(s => `[${s.label}]\n${s.text}`).join('\n\n')} />
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-12 px-6">
-                          {generatedLyrics.map((segment, index) => (
-                            <div key={index} className="bg-zinc-950/40 border border-white/[0.02] rounded-[48px] overflow-hidden group hover:border-indigo-500/20 transition-all duration-500 glass-card p-12">
-                              <div className="flex items-center justify-between mb-8">
-                                <span className="text-[10px] font-black text-zinc-600 uppercase tracking-[0.4em] group-hover:text-indigo-400 transition-colors">{segment.label}</span>
-                                <div className="flex gap-2">
-                                  <button 
-                                    onClick={() => handleRegenerateSegment(index)} 
-                                    className="opacity-0 group-hover:opacity-100 p-3 bg-zinc-900 border border-zinc-800 rounded-2xl text-zinc-500 hover:text-indigo-400 transition-all shadow-xl"
-                                    title="Regenerate Section (Context Aware)"
-                                  >
-                                    <RefreshCw className={`w-5 h-5 ${isGeneratingRewrite && rewritingSegmentIndex === index ? 'animate-spin text-indigo-400' : ''}`} />
-                                  </button>
-                                  <button 
-                                    onClick={() => { setRewritingSegmentIndex(index); setRewriteOptions(null); setRewriteInstruction(''); }} 
-                                    className="opacity-0 group-hover:opacity-100 p-3 bg-zinc-900 border border-zinc-800 rounded-2xl text-zinc-500 hover:text-indigo-400 transition-all shadow-xl"
-                                    title="Custom Rewrite"
-                                  >
-                                    <Wand2 className="w-5 h-5" />
-                                  </button>
-                                  <button 
-                                    onClick={() => { setEditingSegmentIndex(index); setSegmentEditValue(segment.text); }} 
-                                    className="opacity-0 group-hover:opacity-100 p-3 bg-zinc-900 border border-zinc-800 rounded-2xl text-zinc-500 hover:text-white transition-all shadow-xl"
-                                    title="Manual Edit"
-                                  >
-                                    <Edit3 className="w-5 h-5" />
-                                  </button>
-                                </div>
-                              </div>
-                              
-                              {rewritingSegmentIndex === index ? (
-                                <div className="space-y-6 animate-in fade-in slide-in-from-top-4 duration-500">
-                                  <div className="relative">
-                                    <input
-                                      type="text"
-                                      value={rewriteInstruction}
-                                      onChange={(e) => setRewriteInstruction(e.target.value)}
-                                      placeholder="How should I rewrite this? (e.g., 'Make it more aggressive', 'Add a metaphor about rain')"
-                                      className="w-full bg-zinc-950 border border-zinc-800 rounded-3xl px-8 py-5 text-lg font-bold text-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 placeholder:text-zinc-700"
-                                      onKeyDown={(e) => e.key === 'Enter' && handleRewriteSegment(index)}
-                                    />
-                                    <button
-                                      onClick={() => handleRewriteSegment(index)}
-                                      disabled={isGeneratingRewrite || !rewriteInstruction.trim()}
-                                      className="absolute right-3 top-3 bottom-3 px-6 bg-indigo-600 font-black text-[10px] uppercase tracking-widest text-white rounded-2xl hover:bg-indigo-500 transition-all disabled:opacity-50 disabled:grayscale"
-                                    >
-                                      {isGeneratingRewrite ? <Loader2 className="w-5 h-5 animate-spin" /> : 'GO'}
-                                    </button>
-                                  </div>
-
-                                  {rewriteOptions && (
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                      {rewriteOptions.map((option, i) => (
-                                        <button
-                                          key={i}
-                                          onClick={() => commitRewriteOption(index, option)}
-                                          className="text-left p-8 bg-zinc-900 hover:bg-zinc-800 border border-white/[0.05] rounded-[32px] transition-all group/opt relative overflow-hidden"
-                                        >
-                                          <div className="absolute top-0 right-0 p-4 opacity-0 group-hover/opt:opacity-100 transition-opacity">
-                                            <div className="px-3 py-1 bg-indigo-500 text-[8px] font-black uppercase text-white rounded-full">Option {i + 1}</div>
-                                          </div>
-                                          <p className="text-sm font-bold text-zinc-300 leading-relaxed italic">
-                                            "{option}"
-                                          </p>
-                                          <div className="mt-6 flex items-center justify-between">
-                                            <span className="text-[10px] font-black text-indigo-400 uppercase tracking-widest opacity-0 group-hover/opt:opacity-100 transition-all translate-y-2 group-hover/opt:translate-y-0">Use This</span>
-                                            <Check className="w-4 h-4 text-zinc-700 group-hover/opt:text-indigo-400" />
-                                          </div>
-                                        </button>
-                                      ))}
-                                    </div>
-                                  )}
-
-                                  <div className="flex justify-end">
-                                    <button 
-                                      onClick={() => { setRewritingSegmentIndex(null); setRewriteOptions(null); setRewriteInstruction(''); }} 
-                                      className="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-zinc-600 hover:text-white"
-                                    >
-                                      Cancel
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : editingSegmentIndex === index ? (
-                                 <div className="space-y-6">
-                                  <textarea
-                                    value={segmentEditValue}
-                                    onChange={(e) => setSegmentEditValue(e.target.value)}
-                                    className="w-full bg-zinc-950 border border-zinc-800 rounded-[32px] p-8 text-xl font-bold text-white focus:outline-none focus:ring-4 focus:ring-indigo-500/10 min-h-[220px]"
-                                  />
-                                  <MetricGrid lyricsText={segmentEditValue} />
-                                  <div className="flex justify-end gap-3">
-                                     <button onClick={() => setEditingSegmentIndex(null)} className="px-6 py-3 text-[10px] font-black uppercase tracking-widest text-zinc-600 hover:text-white">Cancel</button>
-                                     <button 
-                                        onClick={() => {
-                                          const newLyrics = [...generatedLyrics];
-                                          newLyrics[index].text = segmentEditValue;
-                                          setGeneratedLyrics(newLyrics);
-                                          setEditingSegmentIndex(null);
-                                        }}
-                                        className="px-8 py-3 bg-white text-black rounded-full text-[10px] font-black uppercase tracking-widest transition-all"
-                                     >
-                                        Save Update
-                                     </button>
-                                  </div>
-                                 </div>
-                              ) : (
-                                <div className="space-y-12">
-                                  <p className="text-2xl md:text-3xl font-black text-white leading-[1.6] whitespace-pre-wrap tracking-tight">
-                                    {segment.text}
-                                  </p>
-                                  {(segment.explanation || segment.transition) && (
-                                    <div className="pt-10 border-t border-white/[0.03] grid grid-cols-1 md:grid-cols-2 gap-10">
-                                      {segment.explanation && (
-                                        <div className="space-y-3">
-                                          <div className="flex items-center gap-2">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 shadow-[0_0_8px_rgba(99,102,241,0.6)]" />
-                                            <span className="text-[9px] font-black uppercase tracking-[0.4em] text-zinc-500">Narrative Purpose</span>
-                                          </div>
-                                          <p className="text-[12px] text-zinc-400 leading-relaxed font-light italic">
-                                            "{segment.explanation}"
-                                          </p>
-                                        </div>
-                                      )}
-                                      {segment.transition && (
-                                        <div className="space-y-3">
-                                          <div className="flex items-center gap-2">
-                                            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
-                                            <span className="text-[9px] font-black uppercase tracking-[0.2em] text-zinc-500">Connecting Tissue</span>
-                                          </div>
-                                          <p className="text-[12px] text-zinc-400 leading-relaxed font-light">
-                                            {segment.transition}
-                                          </p>
-                                        </div>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                        <button
-                          onClick={() => {
-                            const text = generatedLyrics.map(s => `[${s.label}]\n${s.text}`).join('\n\n');
-                            handleCopy(text, 'master-lyrics-data');
-                          }}
-                                className="w-full py-8 bg-indigo-600 text-white rounded-[40px] font-black text-xs uppercase tracking-[0.3em] hover:scale-[1.02] active:scale-[0.98] transition-all shadow-2xl"
-                        >
-                           {copiedId === 'master-lyrics-data' ? 'COPIED MASTER PAYLOAD' : 'COPY MASTER DATA'}
-                        </button>
-                      </motion.div>
-                    )}
-
-                    {lyricsPrompt && (
-                      <div className="pt-24">
-                        <motion.div
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          className="bg-zinc-950/80 border border-white/[0.03] rounded-[48px] overflow-hidden shadow-3xl glass-card"
-                        >
-                          <div className="px-10 py-6 border-b border-white/[0.03] flex items-center justify-between bg-white/[0.02]">
-                            <p className="text-[10px] font-black text-indigo-400 uppercase tracking-[0.4em] flex items-center gap-4">
-                              <Wand2 className="w-5 h-5" /> Musical Blueprint
-                            </p>
-                            <button
-                              onClick={() => handleCopy(lyricsPrompt, 'raw')}
-                              className="p-3 hover:bg-zinc-900 rounded-2xl text-zinc-600 hover:text-white transition-all shadow-xl"
-                            >
-                              {copiedId === 'raw' ? <Check className="w-5 h-5 text-green-400" /> : <Copy className="w-5 h-5" />}
-                            </button>
-                          </div>
-                          <div className="p-10">
-                            <p className="text-sm text-zinc-500 font-mono leading-loose whitespace-pre-wrap">
-                              {lyricsPrompt}
-                            </p>
-                          </div>
-                        </motion.div>
-                      </div>
-                    )}
-                  </div>
+                    handleCopy={handleCopy}
+                    handleReset={handleReset}
+                    handleGenerateVisual={handleGenerateVisual}
+                    handleDetectLyricalDNA={handleDetectLyricalDNA}
+                    handleRegenerateSegment={handleRegenerateSegment}
+                    setRewritingSegmentIndex={setRewritingSegmentIndex}
+                    setRewriteOptions={setRewriteOptions}
+                    setRewriteInstruction={setRewriteInstruction}
+                    handleRewriteSegment={handleRewriteSegment}
+                    commitRewriteOption={commitRewriteOption}
+                    setEditingSegmentIndex={setEditingSegmentIndex}
+                    setSegmentEditValue={setSegmentEditValue}
+                    setGeneratedLyrics={setGeneratedLyrics}
+                    setIsBoothMode={setIsBoothMode}
+                    handleSuggestTitle={handleRegenerateTitle}
+                    handleGhostwriteLine={async () => {}}
+                    isAbstracting={isAbstracting}
+                    handleAbstractDNA={handleAbstractDNA}
+                    updateProfileField={updateProfileField}
+                    injectVocalTags={injectVocalTags}
+                    setInjectVocalTags={setInjectVocalTags}
+                    rhymeComplexity={rhymeComplexity}
+                    setRhymeComplexity={setRhymeComplexity}
+                    emotionalArc={emotionalArc}
+                    setEmotionalArc={setEmotionalArc}
+                    instrumentalPacing={instrumentalPacing}
+                    setInstrumentalPacing={setInstrumentalPacing}
+                    onDeployToStudio={handleDeployToStudio}
+                  />
                 )}
               </div>
             )}

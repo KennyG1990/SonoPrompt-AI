@@ -24,7 +24,13 @@ const SUPPORTED_LANGUAGES = [
   'Hindi', 'Turkish', 'Dutch', 'Swedish', 'Polish'
 ];
 
-export default function Studio({ aiConfig }: { aiConfig?: AIConfig }) {
+interface StudioProps {
+  aiConfig?: AIConfig;
+  prefill?: { title: string; description: string; styleTags: string; lyrics: string } | null;
+  onClearPrefill?: () => void;
+}
+
+export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProps) {
   const [tracks, setTracks] = useState<Track[]>([]);
   const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
   const [hasSelection, setHasSelection] = useState(false);
@@ -33,6 +39,32 @@ export default function Studio({ aiConfig }: { aiConfig?: AIConfig }) {
   // Translation State
   const [targetLang, setTargetLang] = useState('Spanish');
   const [isTranslating, setIsTranslating] = useState(false);
+  const [studioError, setStudioError] = useState<string | null>(null);
+  const [studioSuccess, setStudioSuccess] = useState<string | null>(null);
+
+  const showSuccess = (msg: string) => {
+    setStudioSuccess(msg);
+    setStudioError(null);
+  };
+
+  const showError = (msg: string) => {
+    setStudioError(msg);
+    setStudioSuccess(null);
+  };
+
+  // Prefill hook for deploying styles from Analyze result
+  useEffect(() => {
+    if (prefill) {
+      setTitle(prefill.title || '');
+      setDescription(prefill.description || '');
+      setStyleTags(prefill.styleTags || '');
+      setLyrics(prefill.lyrics || '');
+      
+      if (onClearPrefill) {
+        onClearPrefill();
+      }
+    }
+  }, [prefill, onClearPrefill]);
 
   const handleTranslate = async (text: string, isForDraft: boolean, trackId?: string) => {
     let textToTranslate = text;
@@ -79,7 +111,7 @@ export default function Studio({ aiConfig }: { aiConfig?: AIConfig }) {
       }
     } catch (err: any) {
       console.error(err);
-      alert('Translation failed: ' + err.message);
+      showError('Translation failed: ' + err.message);
     } finally {
       setIsTranslating(false);
     }
@@ -143,9 +175,9 @@ export default function Studio({ aiConfig }: { aiConfig?: AIConfig }) {
       console.error(err);
       const msg = err.message || '';
       if (msg.includes('429') || msg.includes('503') || msg.includes('high demand') || msg.includes('internal error')) {
-        alert('The AI Creative Engine is currently experiencing a temporary surge in traffic. We have attempted to generate a fallback for you, but please try the specific action again in a few moments.');
+        showError('The AI Creative Engine is currently experiencing a temporary surge in traffic. We have attempted to generate a fallback for you, but please try the specific action again in a few moments.');
       } else {
-        alert(msg || 'Failed to auto-generate track details.');
+        showError(msg || 'Failed to auto-generate track details.');
       }
     } finally {
       setIsAutoGenerating(false);
@@ -213,7 +245,7 @@ export default function Studio({ aiConfig }: { aiConfig?: AIConfig }) {
       
     } catch (err: any) {
       console.error(err);
-      alert(err.message || 'Failed to generate track');
+      showError(err.message || 'Failed to generate track');
       setTracks(prev => prev.map(tr => 
         tr.id === trackId ? { ...tr, isGenerating: false } : tr
       ));
@@ -296,13 +328,13 @@ export default function Studio({ aiConfig }: { aiConfig?: AIConfig }) {
       const data = await res.json();
       if (data.success) {
         setTracks(tracks.map(t => t.id === track.id ? { ...t, youtubeId: data.videoId } : t));
-        alert('Successfully uploaded to YouTube (Private)!');
+        showSuccess('Successfully uploaded to YouTube (Private)!');
       } else {
-        alert('Upload failed: ' + data.error);
+        showError('Upload failed: ' + data.error);
       }
     } catch (err) {
       console.error(err);
-      alert('Upload failed');
+      showError('Upload failed');
     } finally {
       setIsUploading(null);
     }
@@ -503,6 +535,31 @@ export default function Studio({ aiConfig }: { aiConfig?: AIConfig }) {
               </div>
             )}
           </div>
+          
+          {/* Notification Banners */}
+          {studioError && (
+            <div className="mx-4 mt-4 p-3 bg-red-500/10 border border-red-500/20 text-red-400 rounded-xl text-xs flex items-center justify-between font-medium">
+              <span className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shrink-0" />
+                {studioError}
+              </span>
+              <button onClick={() => setStudioError(null)} className="hover:text-white transition-colors ml-2 font-bold p-1">
+                ✕
+              </button>
+            </div>
+          )}
+          {studioSuccess && (
+            <div className="mx-4 mt-4 p-3 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 rounded-xl text-xs flex items-center justify-between font-medium">
+              <span className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                {studioSuccess}
+              </span>
+              <button onClick={() => setStudioSuccess(null)} className="hover:text-white transition-colors ml-2 font-bold p-1">
+                ✕
+              </button>
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-2">
             {tracks.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-zinc-600">
