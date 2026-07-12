@@ -206,7 +206,7 @@ export default function MetricGrid({ lyricsText }: MetricGridProps) {
   };
 
   const getRhymeStyle = (label: string) => {
-    return RHYME_CLASSES[label] || { bg: 'bg-zinc-850', text: 'text-zinc-500', border: 'border-zinc-800' };
+    return RHYME_CLASSES[label] || { bg: 'bg-zinc-900', text: 'text-zinc-400', border: 'border-zinc-800' };
   };
 
   return (

@@ -3,6 +3,7 @@ import { Play, Pause, Volume2, Music, Sparkles } from 'lucide-react';
 
 interface WaveformVisualizerProps {
   audioUrl?: string | null;
+  audioFile?: File | null;
   fileName?: string | null;
   duration?: number; // in seconds, default to 180
   themeColor?: 'indigo' | 'emerald' | 'rose' | 'amber';
@@ -10,6 +11,7 @@ interface WaveformVisualizerProps {
 
 export default function WaveformVisualizer({
   audioUrl,
+  audioFile,
   fileName,
   duration = 180,
   themeColor = 'indigo'
@@ -21,8 +23,56 @@ export default function WaveformVisualizer({
   const waveformRef = useRef<HTMLDivElement>(null);
   const intervalRef = useRef<any>(null);
 
+  // Real Audio Playback States
+  const [localAudioUrl, setLocalAudioUrl] = useState<string | null>(null);
+  const [isRealAudioPlayable, setIsRealAudioPlayable] = useState(false);
+  const [realAudioDuration, setRealAudioDuration] = useState(duration);
+  const realAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  // Audio Synth references for sonification (when not playing real audio)
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const oscRef = useRef<OscillatorNode | null>(null);
+  const gainNodeRef = useRef<GainNode | null>(null);
+
   // Generate deterministic wave heights based on fileName/audioUrl or a default pattern
   const [bars, setBars] = useState<number[]>([]);
+
+  // Track & clean up object URLs or audio link mapping
+  useEffect(() => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    setIsRealAudioPlayable(false);
+
+    if (audioFile) {
+      const url = URL.createObjectURL(audioFile);
+      setLocalAudioUrl(url);
+      return () => {
+        URL.revokeObjectURL(url);
+      };
+    } else {
+      setLocalAudioUrl(audioUrl || null);
+    }
+  }, [audioFile, audioUrl]);
+
+  // Sync real audio volume changes
+  useEffect(() => {
+    if (realAudioRef.current) {
+      realAudioRef.current.volume = volume;
+    }
+  }, [volume]);
+
+  // Playback control state syncing
+  useEffect(() => {
+    if (!realAudioRef.current || !isRealAudioPlayable) return;
+    if (isPlaying) {
+      realAudioRef.current.play().catch((err) => {
+        console.warn('Real audio playback failed, falling back to simulated engine', err);
+        setIsRealAudioPlayable(false);
+      });
+    } else {
+      realAudioRef.current.pause();
+    }
+  }, [isPlaying, isRealAudioPlayable, localAudioUrl]);
 
   useEffect(() => {
     const seedString = fileName || audioUrl || 'master-dna-track';
@@ -43,8 +93,15 @@ export default function WaveformVisualizer({
     setBars(newBars);
   }, [fileName, audioUrl]);
 
-  // Handle Play/Pause simulation
+  // Handle Play/Pause simulation (only active when no real audio is playable)
   useEffect(() => {
+    if (isRealAudioPlayable) {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+      return;
+    }
+
     if (isPlaying) {
       intervalRef.current = setInterval(() => {
         setCurrentTime((prev) => {
@@ -66,9 +123,101 @@ export default function WaveformVisualizer({
         clearInterval(intervalRef.current);
       }
     };
-  }, [isPlaying, duration]);
+  }, [isPlaying, duration, isRealAudioPlayable]);
 
-  const currentProgress = currentTime / duration;
+  // Boot up and teardown synthesizer when isPlaying changes (only if no real audio playing)
+  useEffect(() => {
+    if (isPlaying && !isRealAudioPlayable) {
+      try {
+        const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        audioCtxRef.current = audioCtx;
+
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        const filterNode = audioCtx.createBiquadFilter();
+
+        // Elegant atmospheric low-pass filtered triangle chord drone
+        osc.type = 'triangle';
+        const baseFreq = 110 + (bars.length % 4) * 12; // Base A2 hum variations
+        osc.frequency.setValueAtTime(baseFreq, audioCtx.currentTime);
+
+        filterNode.type = 'lowpass';
+        filterNode.frequency.setValueAtTime(320, audioCtx.currentTime); // nice dark filter
+
+        osc.connect(filterNode);
+        filterNode.connect(gainNode);
+        filterNode.connect(audioCtx.destination);
+
+        // Compute initial volume
+        const barIndex = Math.min(bars.length - 1, Math.floor((currentTime / duration) * bars.length));
+        const height = bars[barIndex] || 30;
+        const initialGain = (height / 100) * volume * 0.12;
+
+        gainNode.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        gainNode.gain.linearRampToValueAtTime(initialGain, audioCtx.currentTime + 0.35);
+
+        osc.start();
+
+        oscRef.current = osc;
+        gainNodeRef.current = gainNode;
+      } catch (e) {
+        console.error('Failed to initialize synth', e);
+      }
+    } else {
+      // Fade out and close
+      if (oscRef.current && gainNodeRef.current && audioCtxRef.current) {
+        try {
+          const osc = oscRef.current;
+          const gainNode = gainNodeRef.current;
+          const audioCtx = audioCtxRef.current;
+          
+          gainNode.gain.setValueAtTime(gainNode.gain.value, audioCtx.currentTime);
+          gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+          
+          setTimeout(() => {
+            try {
+              osc.stop();
+              audioCtx.close();
+            } catch (err) {
+              console.warn('Error closing oscillator/audio context', err);
+            }
+          }, 300);
+        } catch (err) {
+          console.warn('Error ramping gain down', err);
+        }
+        oscRef.current = null;
+        gainNodeRef.current = null;
+        audioCtxRef.current = null;
+      }
+    }
+
+    return () => {
+      if (oscRef.current && gainNodeRef.current && audioCtxRef.current) {
+        try {
+          oscRef.current.stop();
+          audioCtxRef.current.close();
+        } catch (err) {
+          console.warn('Error closing oscillator/audio context on unmount', err);
+        }
+        oscRef.current = null;
+        gainNodeRef.current = null;
+        audioCtxRef.current = null;
+      }
+    };
+  }, [isPlaying, bars, isRealAudioPlayable]);
+
+  // Adjust volume/tension changes dynamically
+  useEffect(() => {
+    if (isPlaying && !isRealAudioPlayable && gainNodeRef.current && audioCtxRef.current && bars.length > 0) {
+      const barIndex = Math.min(bars.length - 1, Math.floor((currentTime / duration) * bars.length));
+      const height = bars[barIndex] || 30;
+      const targetGain = (height / 100) * volume * 0.12;
+      gainNodeRef.current.gain.setTargetAtTime(targetGain, audioCtxRef.current.currentTime, 0.18);
+    }
+  }, [currentTime, volume, isPlaying, bars, duration, isRealAudioPlayable]);
+
+  const activeDuration = isRealAudioPlayable ? realAudioDuration : duration;
+  const currentProgress = activeDuration > 0 ? currentTime / activeDuration : 0;
 
   const handleWaveformClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!waveformRef.current) return;
@@ -76,7 +225,12 @@ export default function WaveformVisualizer({
     const clickX = e.clientX - rect.left;
     const width = rect.width;
     const clickProgress = Math.min(1, Math.max(0, clickX / width));
-    setCurrentTime(Math.round(clickProgress * duration));
+    const newTime = clickProgress * activeDuration;
+    
+    setCurrentTime(newTime);
+    if (isRealAudioPlayable && realAudioRef.current) {
+      realAudioRef.current.currentTime = newTime;
+    }
   };
 
   const handleWaveformMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -89,6 +243,34 @@ export default function WaveformVisualizer({
 
   const handleWaveformMouseLeave = () => {
     setHoverProgress(null);
+  };
+
+  const handleRealTimeUpdate = () => {
+    if (realAudioRef.current) {
+      setCurrentTime(realAudioRef.current.currentTime);
+    }
+  };
+
+  const handleRealLoadedMetadata = () => {
+    if (realAudioRef.current) {
+      const d = realAudioRef.current.duration;
+      if (d && !isNaN(d) && isFinite(d)) {
+        setRealAudioDuration(d);
+        setIsRealAudioPlayable(true);
+      }
+    }
+  };
+
+  const handleRealAudioEnded = () => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    if (realAudioRef.current) {
+      realAudioRef.current.currentTime = 0;
+    }
+  };
+
+  const handleRealAudioError = () => {
+    setIsRealAudioPlayable(false);
   };
 
   const formatTime = (secs: number) => {
@@ -137,18 +319,31 @@ export default function WaveformVisualizer({
 
   return (
     <div className={`p-4 rounded-2xl border border-zinc-800/80 bg-zinc-950/40 backdrop-blur-md transition-all space-y-3`} id="waveform-visualizer">
+      {/* Hidden Native Audio Element */}
+      {localAudioUrl && (
+        <audio
+          ref={realAudioRef}
+          src={localAudioUrl}
+          onTimeUpdate={handleRealTimeUpdate}
+          onLoadedMetadata={handleRealLoadedMetadata}
+          onEnded={handleRealAudioEnded}
+          onError={handleRealAudioError}
+          className="hidden"
+        />
+      )}
+
       {/* Waveform Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className={`w-2 h-2 rounded-full ${isPlaying ? 'bg-indigo-500 animate-ping' : 'bg-zinc-600'}`} />
           <span className="text-[9px] font-black text-zinc-400 uppercase tracking-widest truncate max-w-[200px]">
-            {fileName || 'AUDIO MONITOR ACTIVE'}
+            {fileName || (isRealAudioPlayable ? 'AUDIO TAPE MONITOR ACTIVE' : 'AUDIO MONITOR ACTIVE')}
           </span>
         </div>
         <div className="flex items-center gap-2 text-[10px] font-mono font-bold text-zinc-500">
           <span className={selectedTheme.textActive}>{formatTime(currentTime)}</span>
           <span>/</span>
-          <span>{formatTime(duration)}</span>
+          <span>{formatTime(activeDuration)}</span>
         </div>
       </div>
 
@@ -224,7 +419,7 @@ export default function WaveformVisualizer({
 
         <div className="flex items-center gap-2 text-[8px] font-black uppercase tracking-widest text-zinc-500">
           <Music className="w-3.5 h-3.5" />
-          <span>Acoustic Envelope Analyzed</span>
+          <span>{isRealAudioPlayable ? 'Real-Time Wave Audio' : 'Acoustic Envelope Synthesized'}</span>
         </div>
       </div>
     </div>

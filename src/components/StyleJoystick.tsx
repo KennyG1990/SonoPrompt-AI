@@ -10,6 +10,12 @@ export default function StyleJoystick({ onStyleBlend }: StyleJoystickProps) {
   const [position, setPosition] = useState({ x: 0, y: 0 }); // -100 to 100
   const [isDragging, setIsDragging] = useState(false);
 
+  const onStyleBlendRef = useRef(onStyleBlend);
+
+  useEffect(() => {
+    onStyleBlendRef.current = onStyleBlend;
+  }, [onStyleBlend]);
+
   // Derive styles and rules based on 2D coordinates using true bilinear interpolation
   useEffect(() => {
     const { x, y } = position;
@@ -67,8 +73,8 @@ INSTRUCTION RULES:
 3. Vocabulary constraint: Prioritize simple, primal words (like "scars", "drink", "pretend", "tease", "touch", "body", "lies", "eyes", "tied") while using physical grounding rather than abstract concepts.`;
 
     const blendExplanation = `Coordinates: [X: ${x}%, Y: ${y}%] — ${styleTerm}`;
-    onStyleBlend(blendExplanation, rulesText);
-  }, [position, onStyleBlend]);
+    onStyleBlendRef.current(blendExplanation, rulesText);
+  }, [position]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
     setIsDragging(true);
@@ -111,9 +117,20 @@ INSTRUCTION RULES:
           <Target className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
           2D Continuous Style-Blending Joystick
         </label>
-        <span className="text-[8px] text-zinc-500 font-mono">
-          X: {position.x}% | Y: {position.y}%
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[8px] text-zinc-500 font-mono">
+            X: {position.x}% | Y: {position.y}%
+          </span>
+          {(position.x !== 0 || position.y !== 0) && (
+            <button
+              onClick={() => setPosition({ x: 0, y: 0 })}
+              className="px-1.5 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-800/80 text-[7.5px] font-black uppercase text-indigo-400 hover:text-indigo-300 transition-colors"
+              title="Reset coordinates to neutral center"
+            >
+              Reset
+            </button>
+          )}
+        </div>
       </div>
 
       {/* The Pad Container */}
@@ -122,8 +139,10 @@ INSTRUCTION RULES:
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
+        onDoubleClick={() => setPosition({ x: 0, y: 0 })}
         className="relative h-44 w-full bg-zinc-950/80 border border-zinc-900 rounded-xl cursor-crosshair overflow-hidden touch-none select-none select-text"
         id="style-joystick-pad"
+        title="Drag pointer or double-click to snap center"
       >
         {/* Radar grids */}
         <div className="absolute inset-0 grid grid-cols-2 grid-rows-2">

@@ -712,6 +712,57 @@ async function startServer() {
     }
   });
 
+  // Gemini API Proxy
+  app.all('/api/gemini/*', async (req, res) => {
+    try {
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ error: 'GEMINI_API_KEY is not configured on the server.' });
+      }
+
+      const targetPath = req.params[0];
+      const targetUrl = `https://generativelanguage.googleapis.com/${targetPath}`;
+      
+      const headers: Record<string, string> = {
+        'x-goog-api-key': apiKey,
+        'Content-Type': req.headers['content-type'] || 'application/json',
+      };
+      
+      const fetchOptions: RequestInit = {
+        method: req.method,
+        headers,
+      };
+      
+      if (req.method !== 'GET' && req.method !== 'HEAD' && req.body) {
+        fetchOptions.body = JSON.stringify(req.body);
+      }
+      
+      const response = await fetch(targetUrl, fetchOptions);
+      
+      // Pass through headers that might be important (like content-type)
+      const contentType = response.headers.get('content-type');
+      if (contentType) {
+        res.setHeader('Content-Type', contentType);
+      }
+      
+      if (response.body) {
+        // If it's a stream, pipe it
+        if (typeof Readable.fromWeb === 'function') {
+          Readable.fromWeb(response.body as any).pipe(res);
+        } else {
+           const arrayBuffer = await response.arrayBuffer();
+           res.status(response.status).send(Buffer.from(arrayBuffer));
+        }
+      } else {
+        const data = await response.text();
+        res.status(response.status).send(data);
+      }
+    } catch (error: any) {
+      console.error('Gemini proxy error:', error);
+      res.status(500).json({ error: error.message || 'Failed to proxy to Gemini' });
+    }
+  });
+
   app.post('/api/sonauto/generate', async (req, res) => {
     try {
       const { prompt, lyrics, tags } = req.body;

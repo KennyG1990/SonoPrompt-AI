@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { Play, Pause, Upload, Youtube, Plus, Music, FileText, Trash2, Loader2, CheckCircle2, Wand2, Link as LinkIcon, Sparkles, Download, Languages, ChevronDown } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import { analyzeAndGenerateStudioTrack, SongInput, AIConfig, translateLyrics } from '../services/geminiService';
+import WaveformVisualizer from './WaveformVisualizer';
 
 export type Track = {
   id: string;
@@ -31,11 +32,58 @@ interface StudioProps {
 }
 
 export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProps) {
-  const [tracks, setTracks] = useState<Track[]>([]);
-  const [selectedTrackId, setSelectedTrackId] = useState<string | null>(null);
+  const activeIntervalsRef = useRef<any[]>([]);
+
+  const [tracks, setTracks] = useState<Track[]>(() => {
+    try {
+      const savedTracks = localStorage.getItem('sono-prompt-studio-tracks');
+      if (savedTracks) {
+        const parsed = JSON.parse(savedTracks);
+        return parsed.map((t: any) => ({
+          ...t,
+          createdAt: new Date(t.createdAt),
+          audioFile: undefined,
+          isGenerating: false
+        }));
+      }
+    } catch (err) {
+      console.error('Failed to parse initial studio tracks', err);
+    }
+    return [];
+  });
+
+  const [selectedTrackId, setSelectedTrackId] = useState<string | null>(() => {
+    try {
+      const savedTracks = localStorage.getItem('sono-prompt-studio-tracks');
+      if (savedTracks) {
+        const parsed = JSON.parse(savedTracks);
+        if (parsed.length > 0) {
+          return parsed[0].id;
+        }
+      }
+    } catch (err) {
+      console.error('Failed to parse initial studio track id', err);
+    }
+    return null;
+  });
+
   const [hasSelection, setHasSelection] = useState(false);
   const [hasSelectedTrackSelection, setHasSelectedTrackSelection] = useState(false);
   
+  // Save tracks to localStorage whenever they change
+  useEffect(() => {
+    const serializableTracks = tracks.map(({ audioFile, ...rest }) => rest);
+    localStorage.setItem('sono-prompt-studio-tracks', JSON.stringify(serializableTracks));
+  }, [tracks]);
+
+  // Cleanup all remaining polling intervals on component unmount
+  useEffect(() => {
+    return () => {
+      activeIntervalsRef.current.forEach(clearInterval);
+      activeIntervalsRef.current = [];
+    };
+  }, []);
+
   // Translation State
   const [targetLang, setTargetLang] = useState('Spanish');
   const [isTranslating, setIsTranslating] = useState(false);
@@ -222,26 +270,32 @@ export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProp
         throw new Error('No task ID returned from Sonauto API');
       }
       
-      // Poll for status
+      // Poll for status with robust cleanup registration
       const pollInterval = setInterval(async () => {
         try {
           const statusRes = await fetch(`/api/sonauto/status/${taskId}`);
           const statusData = await statusRes.json();
           
           if (statusData.status === 'completed' && statusData.audio_url) {
-            clearInterval(pollInterval);
+            clearPoll();
             setTracks(prev => prev.map(tr => 
               tr.id === trackId ? { ...tr, isGenerating: false, audioUrl: statusData.audio_url } : tr
             ));
             setIsGenerating(false);
           } else if (statusData.status === 'failed') {
-            clearInterval(pollInterval);
+            clearPoll();
             throw new Error('Sonauto generation failed');
           }
         } catch (pollErr) {
           console.error('Polling error:', pollErr);
         }
       }, 5000);
+
+      const clearPoll = () => {
+        clearInterval(pollInterval);
+        activeIntervalsRef.current = activeIntervalsRef.current.filter(i => i !== pollInterval);
+      };
+      activeIntervalsRef.current.push(pollInterval);
       
     } catch (err: any) {
       console.error(err);
@@ -341,22 +395,32 @@ export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProp
   };
 
   const togglePlay = (trackId: string) => {
-    if (selectedTrackId === trackId && isPlaying) {
-      audioRef.current?.pause();
-      setIsPlaying(false);
+    if (selectedTrackId === trackId) {
+      setIsPlaying(!isPlaying);
     } else {
       setSelectedTrackId(trackId);
-      setTimeout(() => {
-        audioRef.current?.play();
-        setIsPlaying(true);
-      }, 50);
+      setIsPlaying(true);
     }
   };
 
   const selectedTrack = tracks.find(t => t.id === selectedTrackId);
 
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    
+    if (isPlaying && selectedTrack?.audioUrl) {
+      el.play().catch((err) => {
+        console.warn("Playback failed, resetting state", err);
+        setIsPlaying(false);
+      });
+    } else {
+      el.pause();
+    }
+  }, [isPlaying, selectedTrackId, selectedTrack?.audioUrl]);
+
   return (
-    <div className="h-[calc(100vh-64px)] flex flex-col bg-zinc-950 text-zinc-200">
+    <div className="h-full flex flex-col bg-zinc-950 text-zinc-200">
       <div className="flex-1 flex overflow-hidden">
         {/* Left Panel: Create */}
         <div className="w-80 border-r border-zinc-800 bg-zinc-900/30 flex flex-col overflow-y-auto custom-scrollbar">
@@ -749,48 +813,36 @@ export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProp
       </div>
 
       {/* Bottom Player */}
-      <div className="h-20 border-t border-zinc-800 bg-zinc-950 flex items-center px-6 gap-6">
+      <div className="h-fit py-4 border-t border-zinc-800 bg-zinc-950 flex items-center px-6 gap-6">
         {selectedTrack ? (
           <>
             <div className="flex items-center gap-4 w-64 shrink-0">
-              <div className="w-12 h-12 rounded-md bg-zinc-800 flex items-center justify-center">
-                <Music className="w-6 h-6 text-zinc-600" />
+              <div className="w-12 h-12 rounded-md bg-zinc-900 border border-zinc-800/60 flex items-center justify-center">
+                <Music className="w-6 h-6 text-indigo-400" />
               </div>
               <div className="min-w-0">
-                <p className="font-medium text-sm text-zinc-100 truncate">{selectedTrack.title}</p>
-                <p className="text-xs text-zinc-500 truncate">{selectedTrack.styleTags}</p>
+                <p className="font-bold text-xs text-zinc-100 truncate tracking-wide uppercase">{selectedTrack.title}</p>
+                <p className="text-[10px] text-zinc-500 truncate font-mono">{selectedTrack.styleTags || 'NO_STYLE_TAGS'}</p>
               </div>
             </div>
             
-            <div className="flex-1 flex flex-col items-center justify-center gap-2">
-              <div className="flex items-center gap-4">
-                <button 
-                  onClick={() => togglePlay(selectedTrack.id)}
-                  disabled={!selectedTrack.audioUrl}
-                  className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center hover:scale-105 transition-transform disabled:opacity-50 disabled:hover:scale-100"
-                >
-                  {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-1" />}
-                </button>
-              </div>
-              {selectedTrack.audioUrl && (
-                <audio 
-                  ref={audioRef as any}
-                  src={selectedTrack.audioUrl} 
-                  onEnded={() => setIsPlaying(false)}
-                  onPlay={() => setIsPlaying(true)}
-                  onPause={() => setIsPlaying(false)}
-                  className="hidden"
-                />
-              )}
+            <div className="flex-1 max-w-2xl">
+              <WaveformVisualizer 
+                audioUrl={selectedTrack.audioUrl} 
+                audioFile={selectedTrack.audioFile}
+                fileName={selectedTrack.title} 
+                themeColor="indigo" 
+              />
             </div>
             
             <div className="w-64 shrink-0 flex justify-end">
-              {/* Volume or other controls could go here */}
+              {/* Spacer matching layout */}
             </div>
           </>
         ) : (
-          <div className="flex items-center justify-center w-full text-zinc-600 text-sm">
-            Select a track to play
+          <div className="flex items-center justify-center w-full text-zinc-500 text-xs font-mono tracking-widest uppercase">
+            <span className="w-1.5 h-1.5 rounded-full bg-zinc-700 mr-2" />
+            Select a track to activate live visualizer
           </div>
         )}
       </div>

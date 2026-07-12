@@ -6,6 +6,8 @@ interface AISettingsModalProps {
   onClose: () => void;
   aiProvider: 'gemini' | 'openrouter';
   setAiProvider: (val: 'gemini' | 'openrouter') => void;
+  geminiKey: string;
+  setGeminiKey: (val: string) => void;
   openRouterKey: string;
   setOpenRouterKey: (val: string) => void;
   openRouterAnalysisModel: string;
@@ -22,6 +24,8 @@ export default function AISettingsModal({
   onClose,
   aiProvider,
   setAiProvider,
+  geminiKey,
+  setGeminiKey,
   openRouterKey,
   setOpenRouterKey,
   openRouterAnalysisModel,
@@ -190,11 +194,27 @@ export default function AISettingsModal({
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-xl"
+              className="space-y-4"
             >
-              <p className="text-sm text-indigo-300">
-                Using the default <span className="font-semibold text-white">Gemini 3.5 Flash</span> models directly via the frontend SDK.
-              </p>
+              <div className="p-4 bg-indigo-500/5 border border-indigo-500/20 rounded-xl">
+                <p className="text-sm text-indigo-300">
+                  Using the default <span className="font-semibold text-white">Gemini 3.5 Flash</span> models directly via the frontend SDK.
+                </p>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-500 uppercase tracking-wider mb-2">Gemini API Key</label>
+                <input
+                  type="password"
+                  value={geminiKey}
+                  onChange={(e) => setGeminiKey(e.target.value)}
+                  placeholder="AIzaSy..."
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-4 py-3 text-sm text-zinc-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/50"
+                  id="gemini-api-key-input"
+                />
+                <p className="text-[10px] text-zinc-600 mt-1.5 flex items-center gap-1">
+                  <AlertCircle className="w-3 h-3" /> Keys are stored locally in your browser. Leave blank to use environment default.
+                </p>
+              </div>
             </motion.div>
           )}
         </div>

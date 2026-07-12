@@ -77,63 +77,82 @@ export default function CompareView({
 
   return (
     <div className="flex flex-col gap-6" id="compare-view-container">
-      <InputSelector
-        label="Song 1 (Target Sound)"
-        song={compareSong1}
-        inputType={compareInputType1}
-        setInputType={setCompareInputType1}
-        linkValue={compareLink1}
-        setLinkValue={setCompareLink1}
-        getRootProps={getRootProps1}
-        getInputProps={getInputProps1}
-        isDragActive={isDragActive1}
-        onRemoveFile={() => setCompareSong1(null)}
-      />
-      {onAnalyzeSong1 && ((compareInputType1 === 'link' && compareLink1.trim()) || (compareInputType1 === 'upload' && compareSong1)) && (
-        <div className="flex justify-end -mt-4 pl-1">
-          <button
-            onClick={onAnalyzeSong1}
-            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-[9px] font-black uppercase tracking-widest text-zinc-400 hover:text-indigo-400 transition-colors border border-zinc-800/60"
-          >
-            → Analyze Song 1
-          </button>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch relative">
+        {/* Column 1: Song 1 */}
+        <div className="space-y-4 flex flex-col h-full justify-between bg-zinc-950/25 border border-zinc-900/80 p-5 rounded-3xl backdrop-blur-sm shadow-xl relative z-0">
+          <InputSelector
+            label="Song 1 (Target Sound)"
+            song={compareSong1}
+            inputType={compareInputType1}
+            setInputType={setCompareInputType1}
+            linkValue={compareLink1}
+            setLinkValue={setCompareLink1}
+            getRootProps={getRootProps1}
+            getInputProps={getInputProps1}
+            isDragActive={isDragActive1}
+            onRemoveFile={() => setCompareSong1(null)}
+          />
+          {onAnalyzeSong1 && ((compareInputType1 === 'link' && compareLink1.trim()) || (compareInputType1 === 'upload' && compareSong1)) && (
+            <div className="flex justify-end pt-2 pl-1">
+              <button
+                onClick={onAnalyzeSong1}
+                className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[9px] font-black uppercase tracking-widest text-zinc-400 hover:text-indigo-400 transition-colors border border-zinc-800/60 shadow-md"
+              >
+                → Analyze Song 1
+              </button>
+            </div>
+          )}
         </div>
-      )}
-      
-      <div className="relative flex items-center justify-center py-4">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-zinc-800/80"></div>
-        </div>
-        <div className="relative flex items-center justify-center">
-          <div className="absolute inset-0 bg-indigo-500/10 rounded-full blur-lg" />
-          <div className="relative w-9 h-9 rounded-full bg-zinc-950 border border-zinc-800/80 flex items-center justify-center text-[10px] font-black text-indigo-400 tracking-widest shadow-2xl">
-            VS
+
+        {/* Floating/Absolute VS Badge in Center on Desktop */}
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden md:flex items-center justify-center z-10 pointer-events-none">
+          <div className="relative flex items-center justify-center">
+            <div className="absolute inset-0 bg-indigo-500/15 rounded-full blur-xl w-14 h-14" />
+            <div className="relative w-11 h-11 rounded-full bg-zinc-950 border border-zinc-800/80 flex items-center justify-center text-xs font-black text-indigo-400 tracking-widest shadow-[0_0_20px_rgba(99,102,241,0.25)]">
+              VS
+            </div>
           </div>
         </div>
-      </div>
 
-      <InputSelector
-        label="Song 2 (Current Sound)"
-        song={compareSong2}
-        inputType={compareInputType2}
-        setInputType={setCompareInputType2}
-        linkValue={compareLink2}
-        setLinkValue={setCompareLink2}
-        getRootProps={getRootProps2}
-        getInputProps={getInputProps2}
-        isDragActive={isDragActive2}
-        onRemoveFile={() => setCompareSong2(null)}
-      />
-      {onAnalyzeSong2 && ((compareInputType2 === 'link' && compareLink2.trim()) || (compareInputType2 === 'upload' && compareSong2)) && (
-        <div className="flex justify-end -mt-4 pl-1">
-          <button
-            onClick={onAnalyzeSong2}
-            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-[9px] font-black uppercase tracking-widest text-zinc-400 hover:text-indigo-400 transition-colors border border-zinc-800/60"
-          >
-            → Analyze Song 2
-          </button>
+        {/* Mobile-only VS separator line */}
+        <div className="relative flex items-center justify-center py-2 md:hidden">
+          <div className="absolute inset-0 flex items-center">
+            <div className="w-full border-t border-zinc-800"></div>
+          </div>
+          <div className="relative flex items-center justify-center">
+            <div className="absolute inset-0 bg-indigo-500/10 rounded-full blur-md" />
+            <div className="relative w-8 h-8 rounded-full bg-zinc-950 border border-zinc-800 flex items-center justify-center text-[9px] font-black text-indigo-400 tracking-widest shadow-lg">
+              VS
+            </div>
+          </div>
         </div>
-      )}
+
+        {/* Column 2: Song 2 */}
+        <div className="space-y-4 flex flex-col h-full justify-between bg-zinc-950/25 border border-zinc-900/80 p-5 rounded-3xl backdrop-blur-sm shadow-xl relative z-0">
+          <InputSelector
+            label="Song 2 (Current Sound)"
+            song={compareSong2}
+            inputType={compareInputType2}
+            setInputType={setCompareInputType2}
+            linkValue={compareLink2}
+            setLinkValue={setCompareLink2}
+            getRootProps={getRootProps2}
+            getInputProps={getInputProps2}
+            isDragActive={isDragActive2}
+            onRemoveFile={() => setCompareSong2(null)}
+          />
+          {onAnalyzeSong2 && ((compareInputType2 === 'link' && compareLink2.trim()) || (compareInputType2 === 'upload' && compareSong2)) && (
+            <div className="flex justify-end pt-2 pl-1">
+              <button
+                onClick={onAnalyzeSong2}
+                className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[9px] font-black uppercase tracking-widest text-zinc-400 hover:text-indigo-400 transition-colors border border-zinc-800/60 shadow-md"
+              >
+                → Analyze Song 2
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
 
       <div className="mt-8">
         <button

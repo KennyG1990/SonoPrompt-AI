@@ -67,7 +67,7 @@ export default function InputSelector({
           {...getRootProps()} 
           className={`border-2 border-dashed rounded-xl flex flex-col items-center justify-center p-5 text-center cursor-pointer transition-all duration-300 ${
             isDragActive ? 'border-indigo-500 bg-indigo-500/5' : 
-            (song && song.type === 'file') ? 'border-zinc-700 bg-zinc-800/20' : 'border-zinc-850 hover:border-zinc-700 hover:bg-zinc-800/10'
+            (song && song.type === 'file') ? 'border-zinc-700 bg-zinc-800/20' : 'border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800/10'
           }`}
         >
           <input {...getInputProps()} />
