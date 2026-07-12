@@ -527,6 +527,7 @@ async function startServer() {
       }
 
       // Metadata fetch for filename: use cache if available, otherwise oEmbed
+      const downloadErrors: string[] = [];
       let title = videoId;
       const cachedInfo = cache.get<any>(`youtube:info:${videoId}`);
       if (cachedInfo) {
@@ -547,10 +548,10 @@ async function startServer() {
       try {
         const pipedInfo = await getPipedAudio(videoId);
         if (pipedInfo && pipedInfo.url) {
-          const pipedStreamRes = await fetch(pipedInfo.url, {
-             headers: {
+          const pipedStreamRes = await fetch(pipedInfo.url, { 
+             headers: { 
                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-               'Range': 'bytes=0-'
+               'Range': 'bytes=0-' 
              }
           });
           if (pipedStreamRes.ok && pipedStreamRes.body) {
@@ -565,10 +566,15 @@ async function startServer() {
               res.send(Buffer.from(arrayBuffer));
             }
             return;
+          } else {
+            downloadErrors.push(`Piped fallback HTTP ${pipedStreamRes.status}`);
           }
+        } else {
+            downloadErrors.push('Piped Audio returned no valid URL');
         }
-      } catch (err) {
-        console.warn('Piped fallback triggered');
+      } catch (err: any) {
+        console.warn('Piped fallback triggered', err.message);
+        downloadErrors.push('Piped Audio Error: ' + err.message);
       }
 
       // Attempt 2: Cobalt API (High reliability, bypasses blocks)
@@ -589,8 +595,8 @@ async function startServer() {
             return;
           }
         }
-      } catch (err) {
-        // Quietly fallback
+      } catch (err: any) {
+        downloadErrors.push('Attempt failed: ' + (err.message || 'Unknown error'));
       }
 
       // Attempt 3: youtubei.js (Very robust, mimics browser)
@@ -612,8 +618,8 @@ async function startServer() {
             Readable.from(stream).pipe(res);
         }
         return;
-      } catch (err) {
-        // Quietly fallback
+      } catch (err: any) {
+        downloadErrors.push('Attempt failed: ' + (err.message || 'Unknown error'));
       }
 
       // Attempt 4: @distube/ytdl-core (Another robust alternative)
@@ -639,9 +645,10 @@ async function startServer() {
         }
       } catch (err: any) {
         if (err.message?.includes('Sign in') || err.message?.includes('LOGIN_REQUIRED')) {
-           // This is a known limitation of datacenter IPs
+           downloadErrors.push('ytdl-core: Login Required (Datacenter IP Blocked)');
         } else {
-           console.warn('@distube/ytdl-core fallback engaged.');
+           console.warn('@distube/ytdl-core fallback engaged.', err.message);
+           downloadErrors.push('ytdl-core Error: ' + err.message);
         }
       }
 
@@ -654,8 +661,9 @@ async function startServer() {
         
         audioStream.stream.pipe(res);
         return;
-      } catch (err) {
-        console.warn('play-dl failed, falling back to Invidious', err);
+      } catch (err: any) {
+        console.warn('play-dl failed, falling back to Invidious', err.message);
+        downloadErrors.push('play-dl Error: ' + err.message);
       }
       
       // Attempt 6: Invidious Proxying
@@ -704,7 +712,7 @@ async function startServer() {
         return;
       }
 
-      throw new Error('Failed to fetch audio stream from all possible Sources');
+      throw new Error('Failed to fetch audio stream from all possible sources. \nLogs:\n' + downloadErrors.join('\n'));
 
     } catch (error: any) {
       console.error('YouTube download error:', error);

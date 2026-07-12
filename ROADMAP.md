@@ -20,8 +20,37 @@ This application is a specialized web-based AI music studio and lyrical analysis
 1. **✅ [Immediate] Secure Gemini API Key: Removed client-side exposure and proxied requests through the backend.
 2. **✅ [High] Error Boundaries & Graceful Degradation: Added React error boundaries around the analysis views.
 3. **✅ [Medium] Refactor `geminiService.ts`: Split into modular files (`api.ts`, `types.ts`, `extraction.ts`, `generation.ts`, `analysis.ts`).
-4. **[Medium] Backend Stability:** Improve error handling for the YouTube download endpoints in `server.ts` (currently reliant on fragile scraping libraries).
+4. **✅ [Medium] Backend Stability:** Improved error handling for the YouTube download endpoints in `server.ts` by collecting and logging errors from all attempts.
 
 ## Current Task (Active)
-**Task:** Backend Stability - Improve error handling for the YouTube download endpoints in `server.ts`
+None
+
+## New Technical Audit Findings (2026-07-11)
+
+### System Description & Map
+The application is a sophisticated React single-page app interacting with an Express backend and external AI APIs.
+**System Map:**
+- **Frontend Core:** `App.tsx` (Monolithic, handles all state, routing, and main layout).
+- **Frontend Components:** `Studio.tsx`, `AnalyzeResultView.tsx`, `VocalSpectrumVisualizer.tsx`, etc.
+- **Backend:** `server.ts` (Express server proxying YouTube downloads and API requests).
+- **Services:** `src/services/` (Modularized Gemini API interactions).
+
+### Confirmed Problems
+1. **Severe Technical Debt (Architecture):** `App.tsx` is 2500+ lines with 86 `useState` hooks. It mixes API logic, local storage sync, UI state, and massive JSX trees. 
+2. **Missing Tests:** No unit or integration tests exist (`npm run test` is missing).
+3. **Accessibility (a11y):** Missing ARIA attributes across interactive components.
+4. **State Management:** Over-reliance on local component state instead of a unified context or store.
+
+### Ranked Improvement Backlog
+5. **[High] Architecture:** Extract state logic from `App.tsx` into custom hooks (`useAppState.ts`, `useAIConfig.ts`) to reduce bloat and prevent cascading re-renders.
+6. **[Medium] Componentization:** Break down the massive JSX return in `App.tsx` (1300+ lines) into smaller view components (`MainDashboard`, `Header`, etc.).
+7. **[Low] Testing:** Introduce Vitest and basic unit tests for the `src/services/` layer.
+8. **[Low] Accessibility:** Audit and add ARIA labels to buttons and complex interactive elements.
+
+## Current Task (Active)
+**Task:** Extract state logic from `App.tsx` into custom hooks.
 **Status:** Spec'd
+
+### Task: Componentization Phase 2 (InputPanel and ResultPanel)
+- **Status**: VERIFIED
+- **Changes**: Extracted `InputPanel` and `ResultPanel` out of `App.tsx` and removed their bulky imports. `App.tsx` is down to 400 lines!
