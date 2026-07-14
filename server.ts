@@ -6,10 +6,6 @@ import { google } from 'googleapis';
 import multer from 'multer';
 import * as playdl from 'play-dl';
 import { GoogleGenAI } from '@google/genai';
-import { fileURLToPath } from 'url';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const upload = multer({ storage: multer.memoryStorage() });
 

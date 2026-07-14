@@ -180,6 +180,8 @@ export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProp
   const [autoGenFile, setAutoGenFile] = useState<File | null>(null);
   const [autoGenLink, setAutoGenLink] = useState('');
   const [isAutoGenerating, setIsAutoGenerating] = useState(false);
+  const [abstractionMode, setAbstractionMode] = useState<'abstract' | 'grounded'>('abstract');
+  const [abstractionLevel, setAbstractionLevel] = useState(10);
 
   const onDropAutoGen = useCallback((acceptedFiles: File[]) => {
     if (acceptedFiles.length > 0) {
@@ -209,7 +211,7 @@ export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProp
 
     setIsAutoGenerating(true);
     try {
-      const result = await analyzeAndGenerateStudioTrack(songInput, aiConfig);
+      const result = await analyzeAndGenerateStudioTrack(songInput, abstractionMode, abstractionLevel, aiConfig);
       setTitle(result.title);
       setDescription(result.prompt);
       setStyleTags(result.styleTags);
@@ -482,14 +484,36 @@ export default function Studio({ aiConfig, prefill, onClearPrefill }: StudioProp
                   </div>
                 )}
 
-                <button
-                  onClick={handleAutoGenerate}
+                <div className="flex items-center gap-2">
+                  <select 
+                    value={abstractionMode}
+                    onChange={(e) => setAbstractionMode(e.target.value as 'abstract' | 'grounded')}
+                    className="bg-zinc-900 border border-zinc-800 rounded-xl px-3 py-2 text-xs font-medium text-zinc-300 outline-none focus:border-indigo-500/50"
+                  >
+                    <option value="abstract">Abstract AI (Metaphorical)</option>
+                    <option value="grounded">Grounded AI (Concrete)</option>
+                  </select>
+
+                  <div className="flex items-center gap-2 flex-1">
+                    <span className="text-xs text-zinc-400 font-medium whitespace-nowrap">Level: {abstractionLevel}%</span>
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={abstractionLevel}
+                      onChange={(e) => setAbstractionLevel(parseInt(e.target.value))}
+                      className="w-full accent-indigo-500 h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer"
+                    />
+                  </div>
+                  <button
+                    onClick={handleAutoGenerate}
                   disabled={isAutoGenerating || (autoGenInputType === 'link' ? !autoGenLink.trim() : !autoGenFile)}
                   className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isAutoGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
                   Analyze & Generate
                 </button>
+                </div>
               </div>
             )}
           </div>

@@ -1,0 +1,155 @@
+ongs to compare.")}else if(se==="lyrics"){let ae=S;if(A==="link"&&C.trim()&&(ae={type:"link",link:C.trim()}),!ae){Xe("Please provide a reference song first (Link or Upload)."),jn(!1),wt(null);return}const me=k.trim()||(L?`A new song matching the style of ${L.vocalPersona}`:"A new song in this style"),Me=await cU(ae,me,fe,L||void 0,ct.trim()||void 0,Dt.trim()||void 0,Wt,ye,ue,we,mt,ut,p);Ue(Me.segments),Zt(Me.excerpt||null),Ae(Me.prompt),Sn(!0);try{const Ze=await $S(ae,Me.segments,p);dt(Ze)}catch(Ze){console.error("Failed to generate title",Ze)}finally{Sn(!1)}}}catch(ae){console.error(ae);const me=ae.message||"";me.includes("429")?Xe("The Songwriter is currently overloaded. Please wait 60 seconds and try again. (Quota Exceeded)"):me.includes("503")||me.includes("high demand")||me.includes("service unavailable")?Xe("Gemini is currently experiencing high demand. Retrying via the engine, but you may need to wait 30 seconds and try again."):me.includes("500")||me.includes("internal error")?Xe("Gemini encountered an internal error. We are attempting to recover but you may need to re-submit your request."):Xe(me||"An error occurred.")}finally{jn(!1),wt(null)}},ac=async()=>{if(L!=null&&L.visualPrompt){Ji(!0),Xe(null);try{const se=await pU(L.visualPrompt,fe,k,p);Ss(se)}catch(se){Xe(se.message||"Failed to generate mood visual.")}finally{Ji(!1)}}},lc=()=>{w(null),P(""),Ni(null),It(null),Cs(""),Za(""),D(""),st(""),on(""),Z(!1),J("default"),ve("static"),Le("default"),qn(null),Ue(null),Zt(null),Ae(null),dt(null),Xe(null),fn(null),et(null),oi(null),Ss(null),M(null)},uc=(se,ae)=>{navigator.clipboard.writeText(se),et(ae),setTimeout(()=>et(null),2e3)},cc=se=>{if(Ce){const ae=[...Ce];ae[se].text=Hn,Ue(ae)}Rn(null)},Us=async se=>{var me;if(!Ce)return;let ae=S;if(A==="link"&&C.trim()&&(ae={type:"link",link:C.trim()}),!!ae){wi(se),pr(!0),oi(null),Ai("Regenerate this section to be fresh, original, and lyrically compelling while strictly maintaining the flow and narrative context of the entire song.");try{const Me=await YS(ae,Ce,se,"Regenerate this section to be fresh, original, and lyrically compelling while strictly maintaining the flow and narrative context of the entire song.",fe,oe,ye,L||void 0,p);oi(Me)}catch(Me){console.error(Me),(me=Me.message)!=null&&me.includes("429")?Xe("The Songwriter is currently overloaded. Please wait 60 seconds and try again. (Quota Exceeded)"):Xe("Failed to regenerate section.")}finally{pr(!1)}}},Yr=async se=>{var me;if(!Ce||!hr.trim())return;let ae=S;if(A==="link"&&C.trim()&&(ae={type:"link",link:C.trim()}),!!ae){pr(!0),oi(null);try{const Me=await YS(ae,Ce,se,hr.trim(),fe,oe,ye,L||void 0,p);oi(Me)}catch(Me){console.error(Me),(me=Me.message)!=null&&me.includes("429")?Xe("The Songwriter is currently overloaded. Please wait 60 seconds and try again. (Quota Exceeded)"):Xe("Failed to generate rewrite options.")}finally{pr(!1)}}},dc=(se,ae)=>{if(!Ce)return;const me=[...Ce];me[se].text=ae,Ue(me),wi(null),Ai(""),oi(null)},pl=async()=>{if(!Ce)return;let se=S;if(A==="link"&&C.trim()&&(se={type:"link",link:C.trim()}),!!se){Sn(!0);try{const ae=await $S(se,Ce,p);dt(ae)}catch(ae){console.error("Failed to generate title",ae)}finally{Sn(!1)}}},ml=(se,ae)=>{M(me=>me?{...me,[se]:ae}:null)},fc=se=>{M(ae=>ae?{...ae,sonicDNA:se}:null)},hc=async()=>{if(L){si(!0),Xe(null);try{const se=await DC(L,mt,p);M(se),fn("Creative DNA has been successfully abstracted into deep patterns.")}catch(se){Xe(se.message||"Failed to abstract Creative DNA.")}finally{si(!1)}}},pc=async()=>{let se=S;if(A==="link"&&C.trim()&&(se={type:"link",link:C.trim()}),!se){Xe("Please provide a song to analyze (Link or Upload) first.");return}Y(!0),Xe(null),fn(null);try{const ae=await lU(se,p);O(ae.lyrics),q(ae.lyricalDNA),fn("Lyrical DNA successfully decrypted and original lyrics retrieved!")}catch(ae){Xe(ae.message||"Failed to detect lyrics and analyze creative lyrical DNA.")}finally{Y(!1)}},$r=I.useCallback(()=>{if(!L){Xe("Please extract musical DNA first before deploying.");return}const se=`deploy-${Date.now()}`,ae={id:se,name:`Ref: ${Qe||"External"}`,rules:`Sensory Palette: ${L.sensoryPalette||""}
+Physical Motif: ${L.physicalMotif||""}
+Environment: ${L.environment||""}
+Vocal Persona: ${L.vocalPersona||""}
+Lyrical Density: ${L.lyricalDensity||""}
+Theme: ${L.lyricalTheme||""}`};Ne(Me=>{const Ze=Me.filter(ft=>ft.name!==ae.name);return[ae,...Ze]}),$e(se),ce(ae.rules);const me=Ce?Ce.map(Me=>`[${Me.label}]
+${Me.text}`).join(`
+
+`):V||"";Fr({title:Qe||"",description:L.musicalPrompt||"",styleTags:L.stylePrompt||"",lyrics:me}),fn(`Successfully deployed style patterns and track blueprints of "${Qe||"External"}" to Studio!`),v("studio")},[L,Qe,Ce,V]);return{activeTab:y,setActiveTab:v,analyzeSong:S,setAnalyzeSong:w,analyzeInputType:A,setAnalyzeInputType:N,analyzeLink:C,setAnalyzeLink:P,lyricsTheme:k,setLyricsTheme:D,extractedProfile:L,setExtractedProfile:M,detectedLyrics:V,setDetectedLyrics:O,lyricalDNADecryption:F,setLyricalDNADecryption:q,isDetectingLyrics:j,setIsDetectingLyrics:Y,selectedLaneId:ge,setSelectedLaneId:ne,selectedCraftId:te,setSelectedCraftId:G,selectedHeatId:Q,setSelectedHeatId:pe,isUsingLayers:xe,setIsUsingLayers:z,joystickBlendDescription:U,setJoystickBlendDescription:K,isUsingJoystick:_,setIsUsingJoystick:re,lyricistPersonality:fe,setLyricistPersonality:ce,profiles:Se,setProfiles:Ne,activeProfileId:De,setActiveProfileId:$e,isSavingProfile:Et,setIsSavingProfile:Nt,newProfileName:Gt,setNewProfileName:bt,copiedId:Bt,setCopiedId:et,currentAction:zt,setCurrentAction:wt,visualAnchor:ct,setVisualAnchor:st,customStructure:Dt,setCustomStructure:on,injectVocalTags:Wt,setInjectVocalTags:Z,rhymeComplexity:ye,setRhymeComplexity:J,emotionalArc:ue,setEmotionalArc:ve,instrumentalPacing:we,setInstrumentalPacing:Le,abstractionMode:mt,setAbstractionMode:Fe,abstractionLevel:ut,setAbstractionLevel:tt,lockSyllables:oe,setLockSyllables:be,generatedLyrics:Ce,setGeneratedLyrics:Ue,lyricsExcerpt:Qt,setLyricsExcerpt:Zt,lyricsPrompt:en,setLyricsPrompt:Ae,songTitle:Qe,setSongTitle:dt,editingSegmentIndex:gt,setEditingSegmentIndex:Rn,segmentEditValue:Hn,setSegmentEditValue:$i,rewritingSegmentIndex:Gn,setRewritingSegmentIndex:wi,rewriteInstruction:hr,setRewriteInstruction:Ai,rewriteOptions:Xa,setRewriteOptions:oi,isGeneratingRewrite:bs,setIsGeneratingRewrite:pr,isGeneratingTitle:Wa,setIsGeneratingTitle:Sn,isGhostwriting:jt,setIsGhostwriting:tn,isBoothMode:Ci,setIsBoothMode:Ts,moodVisualUrl:ju,setMoodVisualUrl:Ss,isGeneratingMoodVisual:Qa,setIsGeneratingMoodVisual:Ji,isAbstracting:Es,setIsAbstracting:si,compareSong1:_i,setCompareSong1:Ni,compareSong2:Ki,setCompareSong2:It,compareInputType1:ws,setCompareInputType1:As,compareInputType2:ai,setCompareInputType2:Xi,compareLink1:Br,setCompareLink1:Cs,compareLink2:_o,setCompareLink2:Za,studioPrefill:No,setStudioPrefill:Fr,dawProjects:n,setDawProjects:i,activeProjectId:o,setActiveProjectId:a,saveProjectName:l,setSaveProjectName:c,isProjectDrawerOpen:f,setIsProjectDrawerOpen:d,boothBpm:Mn,setBoothBpm:vn,tapTimes:el,setTapTimes:tl,isMetronomeActive:Hr,setIsMetronomeActive:nl,metronomeVolume:mr,setMetronomeVolume:qu,isAutoScrollActive:cn,setIsAutoScrollActive:_s,boothScrollSpeed:Ro,setBoothScrollSpeed:Ns,boothDroneActive:Ri,setBoothDroneActive:il,pitchWarmupFrequency:Mo,setPitchWarmupFrequency:gr,mediaRecorder:Rs,setMediaRecorder:Ms,isRecordingVocal:Is,setIsRecordingVocal:Gr,vocalStream:Yu,setVocalStream:Io,vocalAudioUrl:ko,setVocalAudioUrl:In,isCustomPlayingVocal:Do,setIsCustomPlayingVocal:Wi,customVocalTime:yr,setCustomVocalTime:li,customVocalDuration:rl,setCustomVocalDuration:Po,expandedSections:zo,setExpandedSections:jr,isAnalyzing:dn,setIsAnalyzing:jn,result:qr,setResult:qn,error:al,setError:Xe,success:Uo,setSuccess:fn,vocalAudioRef:sn,vocalChunksRef:Mi,startVocalRecording:ui,stopVocalRecording:ks,toggleVocalPlayback:vr,handleVocalAudioTimeUpdate:Ii,handleVocalAudioLoadedMetadata:Ds,handleVocalAudioEnded:Lo,handleVocalScrub:ol,toggleSection:sl,handleTapTempo:Oo,handleSaveProject:ll,handleLoadProject:$u,handleDeleteProject:Ju,handleProfileSelect:Ku,syncLayeredPersonality:Vo,handlePersonalityChange:Xu,handleSaveNewProfile:Wu,handleDeleteProfile:Qu,onDropAnalyze:ul,onDropCompare1:cl,onDropCompare2:Ps,dropzoneConfig:Bo,countSyllables:fl,countLineSyllables:oc,handleGhostwriteContent:sc,handleAnalyzeAction:hl,handleGenerateVisual:ac,handleReset:lc,handleCopy:uc,handleSaveSegmentEdit:cc,handleRegenerateSegment:Us,handleRewriteSegment:Yr,commitRewriteOption:dc,handleRegenerateTitle:pl,updateProfileField:ml,updateSonicDNA:fc,handleAbstractDNA:hc,handleDetectLyricalDNA:pc,handleDeployToStudio:$r,currentAIConfig:p,getRootPropsAnalyze:Ls,getInputPropsAnalyze:Zu,isDragActiveAnalyze:ec,getRootPropsCompare1:zs,getInputPropsCompare1:tc,isDragActiveCompare1:nc,getRootPropsCompare2:ic,getInputPropsCompare2:dl,isDragActiveCompare2:rc}}const UC=I.createContext(null);function gU({children:e}){const t=mU();return b.jsx(UC.Provider,{value:t,children:e})}function zf(){const e=I.useContext(UC);if(!e)throw new Error("useAppState must be used within an AppProvider");return e}const OC=I.createContext(null);function yU(){const[e,t]=I.useState(120),[n,i]=I.useState([]),[o,a]=I.useState(!1),[l,c]=I.useState(.5),[f,d]=I.useState(!1),[p,y]=I.useState(1.5),[v,S]=I.useState(!1),[w,A]=I.useState(110),[N,C]=I.useState(null),[P,k]=I.useState(!1),[D,L]=I.useState(null),[M,V]=I.useState(null),[O,F]=I.useState(!1),[q,j]=I.useState(0),[Y,ge]=I.useState(0),ne=I.useRef(null),te=I.useRef([]),G=async()=>{try{ne.current&&(ne.current.pause(),F(!1));const U=await navigator.mediaDevices.getUserMedia({audio:!0});L(U),te.current=[];const K=new MediaRecorder(U);K.ondataavailable=_=>{_.data&&_.data.size>0&&te.current.push(_.data)},K.onstop=()=>{const _=new Blob(te.current,{type:"audio/webm"}),re=URL.createObjectURL(_);V(re)},K.start(100),C(K),k(!0)}catch(U){console.error("Failed to start recording:",U)}},Q=()=>{N&&P&&(N.stop(),k(!1),C(null),D&&(D.getTracks().forEach(U=>U.stop()),L(null)))},pe=()=>{ne.current&&(O?ne.current.pause():ne.current.play(),F(!O))},xe=()=>{M&&(URL.revokeObjectURL(M),V(null),F(!1),j(0),ge(0))};I.useEffect(()=>{let U=null,K=null;const _=60/e*1e3;try{U=new(window.AudioContext||window.webkitAudioContext)}catch(fe){console.error("AudioContext is not supported",fe);return}const re=()=>{if(!U)return;const fe=document.getElementById("booth-beat-indicator");fe&&(fe.classList.remove("opacity-20"),fe.classList.add("opacity-100","scale-125"),setTimeout(()=>{fe.classList.remove("opacity-100","scale-125"),fe.classList.add("opacity-20")},120));try{const ce=U.createOscillator(),Se=U.createGain();ce.connect(Se),Se.connect(U.destination),ce.frequency.setValueAtTime(1e3,U.currentTime),Se.gain.setValueAtTime(l*.2,U.currentTime),Se.gain.exponentialRampToValueAtTime(1e-4,U.currentTime+.04),ce.start(),ce.stop(U.currentTime+.05)}catch(ce){console.error(ce)}};return o&&(re(),K=setInterval(re,_)),()=>{if(K&&clearInterval(K),U)try{U.close()}catch(fe){console.warn("Failed to close audio context",fe)}}},[o,e,l]);const z=I.useCallback(()=>{const U=performance.now();i(K=>{const re=[...K.filter(fe=>U-fe<3e3),U];if(re.length>1){const fe=[];for(let Ne=1;Ne<re.length;Ne++)fe.push(re[Ne]-re[Ne-1]);const ce=fe.reduce((Ne,De)=>Ne+De)/fe.length,Se=Math.round(6e4/ce);Se>=40&&Se<=240&&t(Se)}return re})},[]);return I.useEffect(()=>{let U=null,K=null,_=null;if(v)try{U=new(window.AudioContext||window.webkitAudioContext),K=U.createOscillator(),_=U.createGain(),K.type="triangle",K.frequency.setValueAtTime(w,U.currentTime),K.connect(_),_.connect(U.destination),_.gain.setValueAtTime(0,U.currentTime),_.gain.linearRampToValueAtTime(.1,U.currentTime+.5),K.start()}catch(re){console.error("Drone synthesis failed",re)}return()=>{_&&U&&_.gain.linearRampToValueAtTime(0,U.currentTime+.5),K&&U&&K.stop(U.currentTime+.5),setTimeout(()=>{if(U)try{U.close()}catch{}},600)}},[v,w]),I.useEffect(()=>{let U,K=performance.now();const _=re=>{if(f){const fe=re-K,ce=document.getElementById("booth-lyrics-container");ce&&(ce.scrollTop+=fe*.02*p)}K=re,U=requestAnimationFrame(_)};return f&&(U=requestAnimationFrame(_)),()=>{U&&cancelAnimationFrame(U)}},[f,p]),{boothBpm:e,setBoothBpm:t,tapTimes:n,setTapTimes:i,isMetronomeActive:o,setIsMetronomeActive:a,metronomeVolume:l,setMetronomeVolume:c,isAutoScrollActive:f,setIsAutoScrollActive:d,boothScrollSpeed:p,setBoothScrollSpeed:y,boothDroneActive:v,setBoothDroneActive:S,pitchWarmupFrequency:w,setPitchWarmupFrequency:A,mediaRecorder:N,setMediaRecorder:C,isRecordingVocal:P,setIsRecordingVocal:k,vocalStream:D,setVocalStream:L,vocalAudioUrl:M,setVocalAudioUrl:V,isCustomPlayingVocal:O,setIsCustomPlayingVocal:F,customVocalTime:q,setCustomVocalTime:j,customVocalDuration:Y,setCustomVocalDuration:ge,vocalAudioRef:ne,startVocalRecording:G,stopVocalRecording:Q,handleCustomVocalPlay:pe,deleteCustomVocal:xe,handleTapTempo:z}}function vU({children:e}){const t=yU();return b.jsx(OC.Provider,{value:t,children:e})}function xU(){const e=I.useContext(OC);if(!e)throw new Error("useStudioBooth must be used within a StudioBoothProvider");return e}/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const bU=e=>e.replace(/([a-z0-9])([A-Z])/g,"$1-$2").toLowerCase(),TU=e=>e.replace(/^([A-Z])|[\s-_]+(\w)/g,(t,n,i)=>i?i.toUpperCase():n.toLowerCase()),JS=e=>{const t=TU(e);return t.charAt(0).toUpperCase()+t.slice(1)},VC=(...e)=>e.filter((t,n,i)=>!!t&&t.trim()!==""&&i.indexOf(t)===n).join(" ").trim(),SU=e=>{for(const t in e)if(t.startsWith("aria-")||t==="role"||t==="title")return!0};/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */var EU={xmlns:"http://www.w3.org/2000/svg",width:24,height:24,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:2,strokeLinecap:"round",strokeLinejoin:"round"};/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const wU=I.forwardRef(({color:e="currentColor",size:t=24,strokeWidth:n=2,absoluteStrokeWidth:i,className:o="",children:a,iconNode:l,...c},f)=>I.createElement("svg",{ref:f,...EU,width:t,height:t,stroke:e,strokeWidth:i?Number(n)*24/Number(t):n,className:VC("lucide",o),...!a&&!SU(c)&&{"aria-hidden":"true"},...c},[...l.map(([d,p])=>I.createElement(d,p)),...Array.isArray(a)?a:[a]]));/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const Be=(e,t)=>{const n=I.forwardRef(({className:i,...o},a)=>I.createElement(wU,{ref:a,iconNode:t,className:VC(`lucide-${bU(JS(e))}`,`lucide-${e}`,i),...o}));return n.displayName=JS(e),n};/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const AU=[["path",{d:"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2",key:"169zse"}]],Bd=Be("activity",AU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const CU=[["path",{d:"M20 6 9 17l-5-5",key:"1gmf2c"}]],fu=Be("check",CU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const _U=[["path",{d:"m6 9 6 6 6-6",key:"qrunsl"}]],ba=Be("chevron-down",_U);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const NU=[["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}],["line",{x1:"12",x2:"12",y1:"8",y2:"12",key:"1pkeuh"}],["line",{x1:"12",x2:"12.01",y1:"16",y2:"16",key:"4dfq90"}]],og=Be("circle-alert",NU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const RU=[["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}],["path",{d:"m9 12 2 2 4-4",key:"dzmm74"}]],KS=Be("circle-check",RU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const MU=[["rect",{width:"14",height:"14",x:"8",y:"8",rx:"2",ry:"2",key:"17jyea"}],["path",{d:"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",key:"zix9uf"}]],om=Be("copy",MU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const IU=[["path",{d:"M12 15V3",key:"m9g1x1"}],["path",{d:"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",key:"ih7n3h"}],["path",{d:"m7 10 5 5 5-5",key:"brsn70"}]],BC=Be("download",IU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const kU=[["path",{d:"M15 3h6v6",key:"1q9fwt"}],["path",{d:"M10 14 21 3",key:"gplh6r"}],["path",{d:"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6",key:"a6xqqp"}]],DU=Be("external-link",kU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const PU=[["path",{d:"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z",key:"1rqfz7"}],["path",{d:"M14 2v4a2 2 0 0 0 2 2h4",key:"tnqrlb"}],["path",{d:"M10 9H8",key:"b1mrlr"}],["path",{d:"M16 13H8",key:"t4e002"}],["path",{d:"M16 17H8",key:"z1uh3a"}]],Ra=Be("file-text",PU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const LU=[["path",{d:"M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4",key:"1slcih"}]],zU=Be("flame",LU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const UU=[["path",{d:"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2",key:"usdka0"}]],FC=Be("folder-open",UU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const OU=[["circle",{cx:"18",cy:"18",r:"3",key:"1xkwt0"}],["circle",{cx:"6",cy:"6",r:"3",key:"1lh9wr"}],["path",{d:"M13 6h3a2 2 0 0 1 2 2v7",key:"1yeb86"}],["path",{d:"M11 18H8a2 2 0 0 1-2-2V9",key:"19pyzm"}]],HC=Be("git-compare",OU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const VU=[["path",{d:"m5 8 6 6",key:"1wu5hv"}],["path",{d:"m4 14 6-6 2-3",key:"1k1g8d"}],["path",{d:"M2 5h12",key:"or177f"}],["path",{d:"M7 2h1",key:"1t2jsx"}],["path",{d:"m22 22-5-10-5 10",key:"don7ne"}],["path",{d:"M14 18h6",key:"1m8k6r"}]],XS=Be("languages",VU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const BU=[["rect",{width:"7",height:"9",x:"3",y:"3",rx:"1",key:"10lvy0"}],["rect",{width:"7",height:"5",x:"14",y:"3",rx:"1",key:"16une8"}],["rect",{width:"7",height:"9",x:"14",y:"12",rx:"1",key:"1hutg5"}],["rect",{width:"7",height:"5",x:"3",y:"16",rx:"1",key:"ldoo1y"}]],GC=Be("layout-dashboard",BU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const FU=[["path",{d:"m16 6 4 14",key:"ji33uf"}],["path",{d:"M12 6v14",key:"1n7gus"}],["path",{d:"M8 8v12",key:"1gg7y9"}],["path",{d:"M4 4v16",key:"6qkkli"}]],sg=Be("library",FU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const HU=[["path",{d:"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",key:"1cjeqo"}],["path",{d:"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",key:"19qd67"}]],GU=Be("link",HU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const jU=[["path",{d:"M21 12a9 9 0 1 1-6.219-8.56",key:"13zald"}]],An=Be("loader-circle",jU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const qU=[["rect",{width:"20",height:"14",x:"2",y:"3",rx:"2",key:"48i651"}],["line",{x1:"8",x2:"16",y1:"21",y2:"21",key:"1svkeh"}],["line",{x1:"12",x2:"12",y1:"17",y2:"21",key:"vw1qmm"}]],YU=Be("monitor",qU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const $U=[["path",{d:"M9 18V5l12-2v13",key:"1jmyc2"}],["circle",{cx:"6",cy:"18",r:"3",key:"fqmcym"}],["circle",{cx:"18",cy:"16",r:"3",key:"1hluhg"}]],Vi=Be("music",$U);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const JU=[["rect",{x:"14",y:"3",width:"5",height:"18",rx:"1",key:"kaeet6"}],["rect",{x:"5",y:"3",width:"5",height:"18",rx:"1",key:"1wsw3u"}]],jC=Be("pause",JU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const KU=[["path",{d:"M13 21h8",key:"1jsn5i"}],["path",{d:"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",key:"1a8usu"}]],XU=Be("pen-line",KU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const WU=[["path",{d:"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z",key:"10ikf1"}]],qC=Be("play",WU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const QU=[["path",{d:"M5 12h14",key:"1ays0h"}],["path",{d:"M12 5v14",key:"s699le"}]],py=Be("plus",QU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const ZU=[["path",{d:"M16.247 7.761a6 6 0 0 1 0 8.478",key:"1fwjs5"}],["path",{d:"M19.075 4.933a10 10 0 0 1 0 14.134",key:"ehdyv1"}],["path",{d:"M4.925 19.067a10 10 0 0 1 0-14.134",key:"1q22gi"}],["path",{d:"M7.753 16.239a6 6 0 0 1 0-8.478",key:"r2q7qm"}],["circle",{cx:"12",cy:"12",r:"2",key:"1c9p78"}]],eO=Be("radio",ZU);/**
+ * @license lucide-react v0.546.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const tO=[["path",{d:"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8",key:"v9h5vc"}],["path",{d:"M21 3v5h-5",key:"1q7to0"}],["path",{d:"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16",key:"3uifl3"}],["path",{d:"M8 16H3v5",key:"1cv678"}]],Su=Be("refresh-cw",tO);/**
+ * @license luci

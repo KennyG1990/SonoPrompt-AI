@@ -325,25 +325,46 @@ function extractJson(text: string): string {
   }
   
   // 2. Fallback: Find the first { or [ and last } or ]
-  // We try to find the outermost matching pair. 
-  // If there are multiple separate objects, we usually want the one that contains "profile" or "markdown"
-  let start = text.indexOf('{');
-  let end = text.lastIndexOf('}');
+  let startObj = text.indexOf('{');
+  let endObj = text.lastIndexOf('}');
+  let startArr = text.indexOf('[');
+  let endArr = text.lastIndexOf(']');
   
+  let start = -1;
+  let end = -1;
+  let isArray = false;
+  
+  if (startObj !== -1 && endObj !== -1 && startArr !== -1 && endArr !== -1) {
+    if (startArr < startObj && endArr > endObj) {
+      start = startArr; end = endArr; isArray = true;
+    } else {
+      start = startObj; end = endObj;
+    }
+  } else if (startObj !== -1 && endObj !== -1) {
+    start = startObj; end = endObj;
+  } else if (startArr !== -1 && endArr !== -1) {
+    start = startArr; end = endArr; isArray = true;
+  }
+
   if (start !== -1 && end !== -1 && end > start) {
     // Basic validation: is it likely the whole response or just a fragment?
     const candidates = [];
     
     // Find all potential JSON start/end pairs and check them
     let searchStart = 0;
-    while ((searchStart = text.indexOf('{', searchStart)) !== -1) {
-      let searchEnd = text.lastIndexOf('}');
+    const openChar = isArray ? '[' : '{';
+    const closeChar = isArray ? ']' : '}';
+    
+    while ((searchStart = text.indexOf(openChar, searchStart)) !== -1) {
+      let searchEnd = text.lastIndexOf(closeChar);
       while (searchEnd > searchStart) {
         const potential = text.substring(searchStart, searchEnd + 1).trim();
-        if (potential.includes('"markdown"') || potential.includes('"profile"') || potential.includes('"segments"')) {
+        if (!isArray && (potential.includes('"markdown"') || potential.includes('"profile"') || potential.includes('"segments"'))) {
+          candidates.push(potential);
+        } else if (isArray && (potential.includes('"label"') || potential.includes('"text"'))) {
           candidates.push(potential);
         }
-        searchEnd = text.lastIndexOf('}', searchEnd - 1);
+        searchEnd = text.lastIndexOf(closeChar, searchEnd - 1);
       }
       searchStart++;
       if (candidates.length > 5) break; // Don't over-search

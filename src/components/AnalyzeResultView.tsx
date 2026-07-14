@@ -95,6 +95,10 @@ interface AnalyzeResultViewProps {
   setInstrumentalPacing: (val: string) => void;
 
   onDeployToStudio: () => void;
+  abstractionMode: 'abstract' | 'grounded';
+  setAbstractionMode: (val: 'abstract' | 'grounded') => void;
+  abstractionLevel: number;
+  setAbstractionLevel: (val: number) => void;
 }
 
 export default function AnalyzeResultView({
@@ -150,6 +154,10 @@ export default function AnalyzeResultView({
   setInstrumentalPacing,
 
   onDeployToStudio,
+  abstractionMode,
+  setAbstractionMode,
+  abstractionLevel,
+  setAbstractionLevel,
 }: AnalyzeResultViewProps) {
   const [workspaceTab, setWorkspaceTab] = useState<'lyrics' | 'report'>('report');
 
@@ -339,7 +347,7 @@ export default function AnalyzeResultView({
               </div>
 
               {/* Racks A, B, C: Studio Knobs Grid */}
-              <div className="grid grid-cols-3 gap-2 bg-zinc-950/20 p-2 border border-zinc-900 rounded-2xl">
+              <div className="grid grid-cols-5 gap-2 bg-zinc-950/20 p-2 border border-zinc-900 rounded-2xl">
                 <StudioKnob
                   label="Rhyme"
                   value={rhymeComplexity}
@@ -376,6 +384,30 @@ export default function AnalyzeResultView({
                   ]}
                   color="emerald"
                 />
+                <StudioKnob
+                  label="Mode"
+                  value={abstractionMode}
+                  onChange={(val) => setAbstractionMode(val as 'abstract' | 'grounded')}
+                  options={[
+                    { value: 'abstract', label: 'Abstract' },
+                    { value: 'grounded', label: 'Grounded' }
+                  ]}
+                  color="rose"
+                />
+                <div className="flex flex-col gap-1.5 p-2 rounded-xl bg-zinc-900 border border-zinc-800">
+                  <label className="text-[10px] font-black uppercase text-zinc-500 tracking-wider">
+                    Abstraction ({abstractionLevel}%)
+                  </label>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    value={abstractionLevel}
+                    onChange={(e) => setAbstractionLevel(parseInt(e.target.value))}
+                    className="w-full accent-rose-500"
+                  />
+                </div>
+
               </div>
 
               {/* Rack D: Vocal Metadata Tags toggle */}
@@ -492,7 +524,7 @@ export default function AnalyzeResultView({
                       disabled={isAbstracting}
                       className="text-[8px] font-black uppercase text-indigo-400 hover:text-white flex items-center gap-1 cursor-pointer"
                     >
-                      {isAbstracting ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : 'Abstract Pass'}
+                      {isAbstracting ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : (abstractionMode === 'grounded' ? 'De-Identify DNA Pass' : 'Abstract Pass')}
                     </button>
                   </div>
                   {extractedProfile.musicalPrompt && (

@@ -125,6 +125,22 @@ export default function StudioKnob({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          role="slider"
+          aria-valuemin={0}
+          aria-valuemax={options.length - 1}
+          aria-valuenow={currentIndex}
+          aria-valuetext={options[currentIndex].label}
+          aria-label={label}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+              e.preventDefault();
+              if (currentIndex < options.length - 1) onChange(options[currentIndex + 1].value);
+            } else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+              e.preventDefault();
+              if (currentIndex > 0) onChange(options[currentIndex - 1].value);
+            }
+          }}
           className={`w-12 h-12 rounded-full cursor-ns-resize touch-none select-none relative flex items-center justify-center transition-all duration-75 border-2 border-zinc-800 bg-gradient-to-tr from-zinc-950 via-zinc-900 to-zinc-800 shadow-[0_4px_10px_rgba(0,0,0,0.8)] hover:border-zinc-700 ${
             isDragging ? 'scale-105 shadow-[0_6px_14px_rgba(0,0,0,0.9)] border-zinc-600' : ''
           }`}
@@ -153,6 +169,7 @@ export default function StudioKnob({
           {options.map((opt, i) => (
             <button
               key={opt.value}
+              aria-label={opt.label}
               onClick={() => handleOptionClick(i)}
               className={`w-1.5 h-1.5 rounded-full transition-all cursor-pointer ${
                 i === currentIndex 

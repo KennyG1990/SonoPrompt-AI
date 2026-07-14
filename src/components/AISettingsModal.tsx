@@ -1,41 +1,31 @@
 import { motion } from 'motion/react';
 import { X, Sparkles, ExternalLink, AlertCircle, Loader2, RefreshCw, Search, ChevronDown } from 'lucide-react';
+import { useAIConfig } from '../hooks/useAIConfig';
 
 interface AISettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  aiProvider: 'gemini' | 'openrouter';
-  setAiProvider: (val: 'gemini' | 'openrouter') => void;
-  geminiKey: string;
-  setGeminiKey: (val: string) => void;
-  openRouterKey: string;
-  setOpenRouterKey: (val: string) => void;
-  openRouterAnalysisModel: string;
-  setOpenRouterAnalysisModel: (val: string) => void;
-  openRouterCreativeModel: string;
-  setOpenRouterCreativeModel: (val: string) => void;
-  availableModels: any[];
-  fetchOpenRouterModels: () => void;
-  isFetchingModels: boolean;
 }
 
 export default function AISettingsModal({
   isOpen,
-  onClose,
-  aiProvider,
-  setAiProvider,
-  geminiKey,
-  setGeminiKey,
-  openRouterKey,
-  setOpenRouterKey,
-  openRouterAnalysisModel,
-  setOpenRouterAnalysisModel,
-  openRouterCreativeModel,
-  setOpenRouterCreativeModel,
-  availableModels,
-  fetchOpenRouterModels,
-  isFetchingModels
+  onClose
 }: AISettingsModalProps) {
+  const {
+    aiProvider,
+    setAiProvider,
+    geminiKey,
+    setGeminiKey,
+    openRouterKey,
+    setOpenRouterKey,
+    openRouterAnalysisModel,
+    setOpenRouterAnalysisModel,
+    openRouterCreativeModel,
+    setOpenRouterCreativeModel,
+    availableModels,
+    fetchOpenRouterModels,
+    isFetchingModels
+  } = useAIConfig();
   if (!isOpen) return null;
 
   return (

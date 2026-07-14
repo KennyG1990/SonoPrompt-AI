@@ -121,3 +121,21 @@ AAR
 - **AAR**:
   - **Sustain**: Using Context for global state instead of massive prop drilling was highly effective and enabled rapid extraction of large JSX blocks.
   - **Improve - Tools**: I encountered environment/container stability issues during file writes. I should handle potential disconnections gracefully and ensure package dependencies are installed after a container restart.
+
+### Task: Fix lyrics generation returning empty segments
+- **Lane**: FULL
+- **Plan**: Investigate why `generateLyrics` produces an empty/undefined `segments` array causing the `AnalyzeResultView` to render zero segments.
+- **Baseline**: The `AnalyzeResultView` was rendering "Calibrating..." because `generatedLyrics` was set to `[]` or `undefined`.
+- **Reconcile**: Analyzed `src/services/generation.ts` and `src/services/api.ts`. Discovered multiple failure paths: `extractJson` stripping array brackets, nested JSON responses being ignored, and `generateContent` failing silently with `responseMimeType` leading to a malformed catch block response.
+- **Implement**: 
+  1. Fixed `extractJson` array parsing fallback.
+  2. Added nested key search for `segments` in `generateLyrics`.
+  3. Fixed the fallback `catch` block return type.
+  4. Removed `responseMimeType: "application/json"` for better audio prompt stability.
+- **Validate**: `lint_applet` passed. `compile_applet` passed successfully.
+- **Review**: The JSON parsing is now extremely resilient to common LLM formatting drifts.
+- **Close**: VERIFIED.
+- **AAR**: 
+  - **Sustain**: Writing explicit unit test scripts inside the agent container (like `test_extract.ts`) to verify hypothesis about string manipulation errors is an excellent approach to debugging parsing logic.
+  - **Improve - Work/Approach**: Make sure to check the exact variable structures expected by the caller components (`useAppState` expecting `lyrics.segments`) rather than assuming it based on other similar functions in the file.
+  - **Highest-risk evidenced weakness**: `responseMimeType: "application/json"` in `@google/genai` can sometimes silently fail or hang when complex `inlineData` inputs are mixed in the contents array. Relying on markdown extraction is consistently safer.

@@ -21,7 +21,7 @@ export default function ResultPanel() {
     setGeneratedLyrics, setIsBoothMode, handleRegenerateTitle, handleGhostwriteContent,
     isAbstracting, handleAbstractDNA, updateProfileField, updateSonicDNA,
     injectVocalTags, setInjectVocalTags, rhymeComplexity, setRhymeComplexity,
-    emotionalArc, setEmotionalArc, instrumentalPacing, setInstrumentalPacing
+    emotionalArc, setEmotionalArc, instrumentalPacing, setInstrumentalPacing, abstractionMode, setAbstractionMode, abstractionLevel, setAbstractionLevel
   } = state;
 
 
@@ -106,6 +106,10 @@ export default function ResultPanel() {
                       setEmotionalArc={setEmotionalArc}
                       instrumentalPacing={instrumentalPacing}
                       setInstrumentalPacing={setInstrumentalPacing}
+                      abstractionMode={abstractionMode}
+                      setAbstractionMode={setAbstractionMode}
+                      abstractionLevel={abstractionLevel}
+                      setAbstractionLevel={setAbstractionLevel}
                       onDeployToStudio={handleDeployToStudio}
                     />
                   </ErrorBoundary>

@@ -57,25 +57,20 @@ export async function analyzeAudioFile(file: File, config: AIConfig = { provider
   try {
     const response = await withRetry(() => ai.models.generateContent({ _config: config, 
       model: "gemini-3.5-flash",
-      contents: {
-        parts: [
-          {
-            inlineData: {
-              mimeType: file.type,
-              data: base64Data,
-            },
+      contents: [
+        {
+          inlineData: {
+            mimeType: file.type,
+            data: base64Data,
           },
-          {
-            text: ANALYSIS_PROMPT_CORE + "\n\nIMPORTANT: Return ONLY the JSON object. Do not include any conversational filler before or after the JSON.",
-          },
-        ],
-      },
+        },
+        {
+          text: ANALYSIS_PROMPT_CORE + "\n\nIMPORTANT: Return ONLY the JSON object. Do not include any conversational filler before or after the JSON.",
+        },
+      ],
       config: {
-        tools: [{ googleSearch: {} }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          maxOutputTokens: 8192
-        }
+        responseMimeType: "application/json",
+        maxOutputTokens: 8192
       },
     }));
 
@@ -229,10 +224,7 @@ You MUST use your internal training data and your Google Search tool to identify
       contents: contentsData,
       config: {
         tools: [{ googleSearch: {} }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          maxOutputTokens: 8192
-        }
+        maxOutputTokens: 8192
       },
       }));
 

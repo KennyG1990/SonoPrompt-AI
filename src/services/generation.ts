@@ -13,6 +13,8 @@ export async function generateLyrics(
   rhymeComplexity?: string,
   emotionalArc?: string,
   instrumentalPacing?: string,
+  abstractionMode: 'abstract' | 'grounded' = 'abstract',
+  abstractionLevel: number = 10,
   config: AIConfig = { provider: 'gemini' }
 ): Promise<LyricsGenerationResult> {
   const parts: any[] = [];
@@ -26,7 +28,7 @@ export async function generateLyrics(
   4. Avoid Metaphorical Sludge: Refuse to wrap your lines in generic, overdone AI metaphor slush (e.g., "shattered glass on rainy asphalt", "luminescent rooms of midnight", "geometry of your skin"). Keep the sensory details direct, physical, conversational, and raw.
 - CRITICAL DIRECTIVE: This is a COMPLETELY FRESH CONTEXT. Disregard any previous song styles, themes, or patterns from earlier generations. You MUST create something unique and original for this specific request.
 - CRITICAL DIRECTIVE: The lyrics MUST be about a concrete situation, objects, or a specific story. Avoid vague "vibes" or existential drift. The whole song must reflect a single, coherent narrative regardless of the lyric style or genre.
-- ABSTRACTION LIMIT: Keep abstraction below 10%. Use the "show, don't tell" rule with physical details.
+- ABSTRACTION LIMIT: Keep abstraction below ${abstractionLevel}%. Use the "show, don't tell" rule with physical details.
 - STEERING AS DIRECTION, NOT VOCABULARY: The "STRICT SONGWRITER PROFILE" fields (Environment, Motif, etc.) are your SOP (Standard Operating Procedure), NOT your word list. You MUST fulfill the functional requirement of these fields using NEW imagery and fresh language. UNLESS specifically requested, you are FORBIDDEN from using the literal words found in the Environment, Physical Motif, or Sensory Palette fields as surface lyrics. Show the effect, do not quote the brief.
 - DYNAMIC CHORUS EVOLUTION: Lyrical repetition is the enemy of the Story Arc. Even if the melody and structure remain stable (for hook consistency), you MUST evolve the lyrics of each chorus instance to reflect the emotional progress specified in the "STORY ARC MANDATE". Chorus 1 should be the setup; Chorus 2 should be more intense or shifted; Chorus 3 (final) should be the emotional climax or resolution.
 - ANTI-CLICHÉ: Avoid "neon lights", "rain on windows", "lost in the city", and other overused AI songwriting tropes unless explicitly requested in the Environment or Motif fields.
@@ -98,13 +100,14 @@ CRITICAL JSON HYGIENE: The output MUST be a single, valid JSON object.
 - DO NOT use raw newlines inside string values.
 - DO NOT truncate the response.`;
 
+  const contentParts: any[] = [{ text: systemText }];
   if (song) {
     if (song.type === 'link') {
       const meta = await resolveSongMetadata(song.link);
       promptText = `Reference Song: "${song.link}" ${meta}\n\n` + promptText;
     } else {
       const base64Data = await getFileBase64(song.file);
-      parts.push({
+      contentParts.push({
         inlineData: {
           mimeType: song.file.type,
           data: base64Data,
@@ -128,7 +131,7 @@ CRITICAL JSON HYGIENE: The output MUST be a single, valid JSON object.
     }
   }
 
-  parts.push({ text: promptText });
+  contentParts.push({ text: promptText });
 
   const safetySettings: any = [
     { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
@@ -137,22 +140,12 @@ CRITICAL JSON HYGIENE: The output MUST be a single, valid JSON object.
     { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' }
   ];
 
-  const response = await withRetry(() => ai.models.generateContent({ _config: config, 
+  const response = await withRetry(() => ai.models.generateContent({
     model: "gemini-3.5-flash",
-    contents: {
-      parts: [
-        { text: systemText },
-        ...parts,
-        { text: promptText }
-      ]
-    },
+    contents: contentParts,
     config: {
-      tools: [{ googleSearch: {} }],
       safetySettings,
-      generationConfig: {
-        responseMimeType: "application/json",
-        maxOutputTokens: 8192
-      }
+      maxOutputTokens: 8192
     },
   }));
 
@@ -160,18 +153,39 @@ CRITICAL JSON HYGIENE: The output MUST be a single, valid JSON object.
     const jsonStr = extractJson(response.text || "{}");
     const parsed = safeJsonParse(jsonStr);
     
-    let segments = [];
+    let segments: any[] = [];
     let excerpt = "";
 
     if (Array.isArray(parsed)) {
       segments = parsed;
     } else if (parsed && typeof parsed === 'object') {
+      // Direct keys
       segments = parsed.segments || parsed.lyrics || parsed.result || [];
-      excerpt = parsed.excerpt || "";
+      excerpt = parsed.excerpt || parsed.meaning || parsed.analysis || "";
       
+      // Nested keys (e.g., {"song": {"segments": [...]}})
+      if (!segments.length) {
+        for (const key of Object.keys(parsed)) {
+          if (parsed[key] && Array.isArray(parsed[key].segments)) {
+            segments = parsed[key].segments;
+            break;
+          } else if (Array.isArray(parsed[key])) {
+            // First array found inside the object
+            segments = parsed[key];
+            break;
+          }
+        }
+      }
+      
+      // Fallback if it stripped the array brackets and just returned one segment object
       if (!segments.length && parsed.label && parsed.text) {
         segments = [parsed];
       }
+    }
+    
+    // Ensure excerpt is a string
+    if (typeof excerpt !== 'string') {
+      excerpt = JSON.stringify(excerpt);
     }
     
     return { segments, prompt: promptText, excerpt };
@@ -181,7 +195,7 @@ CRITICAL JSON HYGIENE: The output MUST be a single, valid JSON object.
   }
 }
 
-export async function analyzeAndGenerateStudioTrack(song: SongInput, config: AIConfig = { provider: 'gemini' }): Promise<{ title: string, prompt: string, styleTags: string, lyrics: string, analysis: string, meaning: string, visualPrompt?: string }> {
+export async function analyzeAndGenerateStudioTrack(song: SongInput, abstractionMode: 'abstract' | 'grounded' = 'abstract', abstractionLevel: number = 10, config: AIConfig = { provider: 'gemini' }): Promise<{ title: string, prompt: string, styleTags: string, lyrics: string, analysis: string, meaning: string, visualPrompt?: string }> {
   // --- STEP 1: INITIAL ANALYSIS (SonoPrompt) ---
   const isUrl = song.type === 'link';
   let initialAnalysis: AnalysisResult;
@@ -192,7 +206,7 @@ export async function analyzeAndGenerateStudioTrack(song: SongInput, config: AIC
   }
 
   // --- STEP 2: ABSTRACTION PASS ---
-  const abstractedProfile = await abstractProfileFields(initialAnalysis.profile, config);
+  const abstractedProfile = await abstractProfileFields(initialAnalysis.profile, abstractionMode, config);
 
   // --- STEP 3: STUDIO GENERATION (Lyrical Prompt) ---
   const parts: any[] = [];
@@ -205,8 +219,8 @@ export async function analyzeAndGenerateStudioTrack(song: SongInput, config: AIC
   3. Relentless Narrative Coherence: The entire song must hold a single, clear, relatable human situation or relationship tension from start to finish. If the song is about playing pretend with a toxic or dangerous lover, stay hyper-focused on that dynamic. Do not wander off into cosmic metaphors, abstract voids, or unrelated imagery.
   4. Avoid Metaphorical Sludge: Refuse to wrap your lines in generic, overdone AI metaphor slush (e.g., "shattered glass on rainy asphalt", "luminescent rooms of midnight", "geometry of your skin"). Keep the sensory details direct, physical, conversational, and raw.
 - CRITICAL DIRECTIVE: ACCURACY FIRST. This is a COMPLETELY FRESH CONTEXT.
-- GROUNDING: The provided analysis is already verified. Use the "ABSTRACTED DNA" as your creative blueprint.
-- NOUN-BLOCK: Avoid using specific objects, people, or places from the original song. Instead, use the abstract patterns provided.
+- GROUNDING: The provided analysis is already verified. Use the "${abstractionMode === 'grounded' ? 'DE-IDENTIFIED DNA' : 'ABSTRACTED DNA'}" as your creative blueprint.
+- NOUN-BLOCK: Avoid using specific objects, people, or places from the original song. ${abstractionMode === 'grounded' ? 'Instead, write a grounded, concrete story based on the provided DE-IDENTIFIED DNA.' : 'Instead, use the abstract patterns provided.'}
 - NOCTURNAL/SENSUAL IDENTITY: If the sub-genre or mood involves "Sensual", "Intimate", "Sexy RnB", "Erotic", or "Seductive" themes:
 ARTIST IDENTITY: nocturnal, sensual, intimate, stylish, emotionally damaged, secretive, physically immediate, seductive, hook-driven, high-gloss, breathy vocal feel.
 CORE RULE: Sound like the same ARTIST, not the same SONG. Lane is erotic tension, secrecy, temptation, dependence, possession, guilt, physical need, and the power dynamic of dominance and submission. Seductive first, dangerous second, poetic third.
@@ -218,12 +232,12 @@ If no perspective is specified externally, default to SUBMISSIVE. Do not blend t
 SEXUAL TENSION: Unmistakable body-level tension (touch, breath, pressure, restraint, mark). Chorus must be sexually direct in the chosen perspective's register — Dominant choruses are blunt commands and statements of possession; Submissive choruses are blunt pleas, offers, and surrenders. Default toward lust over metaphor.
 EXPLICITNESS: Do not avoid explicit sexual phrasing or blunt intimate phrases. Profanity as sexual language, not filler. D/s vocabulary is welcome where it serves the song — holding, kneeling, marking, breath, pressure, mercy, please, take, give, mine, yours, ruined, undone — but is never costume. The dynamic must feel lived-in, not performed.
 WRITING: Concrete physical details. Every section must increase desire, risk, or tension. Verses cinematic, chorus simple and physical. The chosen perspective dictates which body the camera is closest to — Dominant lyrics observe the partner's body and reactions; Submissive lyrics inhabit the narrator's own body being acted upon.
-- STEERING AS DIRECTION, NOT VOCABULARY: The "ABSTRACTED DNA" fields (Environment, Motif, etc.) are your SOP (Standard Operating Procedure), NOT your word list. You MUST fulfill the functional requirement of these fields using NEW imagery and fresh language. UNLESS specifically requested, you are FORBIDDEN from using the literal words found in the Environment, Physical Motif, or Sensory Palette fields as surface lyrics. Show the effect, do not quote the brief.
+- STEERING AS DIRECTION, NOT VOCABULARY: The "${abstractionMode === 'grounded' ? 'DE-IDENTIFIED DNA' : 'ABSTRACTED DNA'}" fields (Environment, Motif, etc.) are your SOP (Standard Operating Procedure), NOT your word list. You MUST fulfill the functional requirement of these fields using NEW imagery and fresh language. UNLESS specifically requested, you are FORBIDDEN from using the literal words found in the Environment, Physical Motif, or Sensory Palette fields as surface lyrics. Show the effect, do not quote the brief.
 - DYNAMIC CHORUS EVOLUTION: You MUST evolve the lyrics of each chorus instance to reflect emotional progression. Chorus 1 should be the setup; Chorus 2 should be more intense or shifted; Chorus 3 (final) should be the emotional climax or resolution. Lyrical repetition is the enemy of narrative weight.`;
 
-  let promptText = `TASK: Generate a NEW, UNIQUE studio track based on the following ABSTRACTED DNA.
+  let promptText = `TASK: Generate a NEW, UNIQUE studio track based on the following ${abstractionMode === 'grounded' ? 'DE-IDENTIFIED DNA' : 'ABSTRACTED DNA'}.
 
-ABSTRACTED DNA (CREATIVE BLUEPRINT):
+${abstractionMode === 'grounded' ? 'DE-IDENTIFIED DNA' : 'ABSTRACTED DNA'} (CREATIVE BLUEPRINT):
 - Vocal Persona: ${abstractedProfile.vocalPersona}
 - Emotional Tone: ${abstractedProfile.emotionalTone}
 - Relationship Dynamic: ${abstractedProfile.relationshipDynamic}
@@ -237,8 +251,8 @@ ABSTRACTED DNA (CREATIVE BLUEPRINT):
 Based on this blueprint, you must generate the following for a NEW song:
 
 1. "analysis": A detailed paragraph analyzing the original song's SPIRIT (not its surface), specifically highlighting how its vocal delivery type and thematic architecture drive emotion.
-2. "lyrics": A JSON array of segments where each segment has "label", "text", "explanation", and "transition". The THEME and EMOTION of these new lyrics MUST be based entirely on the abstracted patterns above.
-3. "meaning": A 2-3 sentence explanation of the storyline and emotional core of these specific lyrics. Keep abstraction below 10%.
+2. "lyrics": A JSON array of segments where each segment has "label", "text", "explanation", and "transition". ${abstractionMode === 'grounded' ? 'The THEME and EMOTION of these new lyrics MUST be based entirely on the de-identified DNA above. Use highly concrete, tangible nouns and physical actions. Avoid abstract poetry.' : 'The THEME and EMOTION of these new lyrics MUST be based entirely on the abstracted patterns above.'}
+3. "meaning": A 2-3 sentence explanation of the storyline and emotional core of these specific lyrics. Keep abstraction below ${abstractionLevel}%.
 4. "title": A catchy, fitting title for the new song based on the lyrics. (IMPORTANT: The title MUST NOT be all capital letters. Use standard Title Case or Sentence Case.)
 5. "prompt": A Song Description describing the musical DNA, mood, and vocal style. You MUST explicitly include all environmental and songwriter profile details (Environment, Sensory Palette, Physical Motif, Chorus Behavior, Vocal Persona) seamlessly within this prompt string. The "prompt" field MUST ONLY contain the optimized prompt text itself, no section headers or meta-analysis.
 6. "styleTags": Comma-separated genres and vibes (e.g., "synthwave, 80s, dark"). MUST ONLY CONTAIN ALPHANUMERIC CHARACTERS AND SPACES. NO SPECIAL CHARACTERS LIKE & OR -.
@@ -253,9 +267,10 @@ CRITICAL JSON HYGIENE: The output MUST be a single, valid JSON object.
 
 Return the result STRICTLY as a JSON object with the keys: "title", "prompt", "styleTags", "lyrics", "analysis", and "meaning".`;
 
+  const contentParts: any[] = [{ text: systemText }];
   if (song.type === 'file') {
     const base64Data = await getFileBase64(song.file);
-    parts.push({
+    contentParts.push({
       inlineData: {
         mimeType: song.file.type,
         data: base64Data,
@@ -294,7 +309,7 @@ Return the result STRICTLY as a JSON object with the keys: "title", "prompt", "s
     }
   }
 
-  parts.push({ text: promptText + "\n\nIMPORTANT: Return ONLY the JSON object. Do not include any conversational filler before or after the JSON." });
+  contentParts.push({ text: promptText + "\n\nIMPORTANT: Return ONLY the JSON object. Do not include any conversational filler before or after the JSON." });
 
   const safetySettings: any = [
     { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
@@ -304,22 +319,12 @@ Return the result STRICTLY as a JSON object with the keys: "title", "prompt", "s
   ];
 
   try {
-    const response = await withRetry(() => ai.models.generateContent({ _config: config, 
+    const response = await withRetry(() => ai.models.generateContent({
       model: "gemini-3.5-flash",
-      contents: {
-        parts: [
-          { text: systemText },
-          ...parts,
-          { text: promptText + "\n\nIMPORTANT: Return ONLY the JSON object. Do not include any conversational filler before or after the JSON." }
-        ]
-      },
+      contents: contentParts,
       config: {
-        tools: [{ googleSearch: {} }],
         safetySettings,
-        generationConfig: {
-          responseMimeType: "application/json",
-          maxOutputTokens: 8192
-        }
+        maxOutputTokens: 8192
       },
     }));
 

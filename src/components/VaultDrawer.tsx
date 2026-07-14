@@ -49,6 +49,7 @@ export default function VaultDrawer({
             </div>
           </div>
           <button
+            aria-label="Close Tape Vault"
             onClick={onClose}
             className="p-1.5 rounded-lg text-zinc-500 hover:text-white hover:bg-zinc-900 transition-colors cursor-pointer"
           >
@@ -70,6 +71,7 @@ export default function VaultDrawer({
               className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-xs text-zinc-200 placeholder:text-zinc-700 focus:outline-none focus:border-indigo-500 transition-all font-mono"
             />
             <button
+              aria-label="Save Project"
               onClick={handleSaveProject}
               className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/20 text-white text-xs font-black uppercase tracking-widest rounded-xl transition-all shadow-md active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
@@ -130,6 +132,7 @@ export default function VaultDrawer({
                       )}
                     </div>
                     <button
+                      aria-label="Delete Project"
                       onClick={(e) => handleDeleteProject(p.id, e)}
                       className="p-1.5 rounded-lg text-zinc-600 hover:text-red-400 hover:bg-red-500/10 transition-colors self-center opacity-0 group-hover:opacity-100 cursor-pointer"
                       title="Purge tape reel"

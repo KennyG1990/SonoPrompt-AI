@@ -17,6 +17,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import VocalSpectrumVisualizer from './components/VocalSpectrumVisualizer';
 
 import { useAppState } from './hooks/useAppState';
+import { useAIConfig } from './hooks/useAIConfig';
 import StudioBooth from './components/StudioBooth';
 import InputPanel from './components/InputPanel';
 import ResultPanel from './components/ResultPanel';
@@ -25,27 +26,10 @@ import VaultDrawer from './components/VaultDrawer';
 
 
 export default function App() {
+  const { isSettingsOpen, setIsSettingsOpen } = useAIConfig();
   const {
     activeTab,
     setActiveTab,
-    aiProvider,
-    setAiProvider,
-    geminiKey,
-    setGeminiKey,
-    openRouterKey,
-    setOpenRouterKey,
-    openRouterModel,
-    setOpenRouterModel,
-    openRouterAnalysisModel,
-    setOpenRouterAnalysisModel,
-    openRouterCreativeModel,
-    setOpenRouterCreativeModel,
-    availableModels,
-    setAvailableModels,
-    isSettingsOpen,
-    setIsSettingsOpen,
-    isFetchingModels,
-    setIsFetchingModels,
     analyzeSong,
     setAnalyzeSong,
     analyzeInputType,
@@ -156,36 +140,6 @@ export default function App() {
     setSaveProjectName,
     isProjectDrawerOpen,
     setIsProjectDrawerOpen,
-    boothBpm,
-    setBoothBpm,
-    tapTimes,
-    setTapTimes,
-    isMetronomeActive,
-    setIsMetronomeActive,
-    metronomeVolume,
-    setMetronomeVolume,
-    isAutoScrollActive,
-    setIsAutoScrollActive,
-    boothScrollSpeed,
-    setBoothScrollSpeed,
-    boothDroneActive,
-    setBoothDroneActive,
-    pitchWarmupFrequency,
-    setPitchWarmupFrequency,
-    mediaRecorder,
-    setMediaRecorder,
-    isRecordingVocal,
-    setIsRecordingVocal,
-    vocalStream,
-    setVocalStream,
-    vocalAudioUrl,
-    setVocalAudioUrl,
-    isCustomPlayingVocal,
-    setIsCustomPlayingVocal,
-    customVocalTime,
-    setCustomVocalTime,
-    customVocalDuration,
-    setCustomVocalDuration,
     expandedSections,
     setExpandedSections,
     isAnalyzing,
@@ -196,21 +150,10 @@ export default function App() {
     setError,
     success,
     setSuccess,
-    vocalAudioRef,
-    vocalChunksRef,
-    startVocalRecording,
-    stopVocalRecording,
-    toggleVocalPlayback,
-    handleVocalAudioTimeUpdate,
-    handleVocalAudioLoadedMetadata,
-    handleVocalAudioEnded,
-    handleVocalScrub,
     toggleSection,
-    handleTapTempo,
     handleSaveProject,
     handleLoadProject,
     handleDeleteProject,
-    fetchOpenRouterModels,
     handleProfileSelect,
     syncLayeredPersonality,
     handlePersonalityChange,
@@ -269,19 +212,6 @@ export default function App() {
           <AISettingsModal
             isOpen={isSettingsOpen}
             onClose={() => setIsSettingsOpen(false)}
-            aiProvider={aiProvider}
-            setAiProvider={setAiProvider}
-            geminiKey={geminiKey}
-            setGeminiKey={setGeminiKey}
-            openRouterKey={openRouterKey}
-            setOpenRouterKey={setOpenRouterKey}
-            openRouterAnalysisModel={openRouterAnalysisModel}
-            setOpenRouterAnalysisModel={setOpenRouterAnalysisModel}
-            openRouterCreativeModel={openRouterCreativeModel}
-            setOpenRouterCreativeModel={setOpenRouterCreativeModel}
-            availableModels={availableModels}
-            fetchOpenRouterModels={fetchOpenRouterModels}
-            isFetchingModels={isFetchingModels}
           />
         )}
 

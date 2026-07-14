@@ -1,4 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useAIConfig } from './useAIConfig';
+import { useProjectVault } from './useProjectVault';
 import { Upload, Link as LinkIcon, Music, Loader2, Sparkles, RefreshCw, AlertCircle, GitCompare, X, FileText, Wand2, Edit3, Check, LayoutDashboard, Save, Trash2, Copy, Mic, Settings, ExternalLink, ChevronDown, Search, Plus, Settings2, Library, Activity, Monitor, Radio, FolderOpen, Play, Pause } from 'lucide-react';
 import { useDropzone } from 'react-dropzone';
 import ReactMarkdown from 'react-markdown';
@@ -17,19 +19,25 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import VocalSpectrumVisualizer from '../components/VocalSpectrumVisualizer';
 
 
+
 export function useAppStateInternal() {
+  const aiConfigState = useAIConfig();
+  const vaultState = useProjectVault();
+  const { dawProjects, setDawProjects, activeProjectId, setActiveProjectId, saveProjectName, setSaveProjectName, isProjectDrawerOpen, setIsProjectDrawerOpen } = vaultState;
+  const { currentAIConfig, } = aiConfigState;
+
   const [activeTab, setActiveTab] = useState<'analyze' | 'compare' | 'studio'>('analyze');
   
   // AI Configuration state
-  const [aiProvider, setAiProvider] = useState<'gemini' | 'openrouter'>('gemini');
-  const [geminiKey, setGeminiKey] = useState('');
-  const [openRouterKey, setOpenRouterKey] = useState('');
-  const [openRouterModel, setOpenRouterModel] = useState('auto'); // Legacy fallback
-  const [openRouterAnalysisModel, setOpenRouterAnalysisModel] = useState('auto');
-  const [openRouterCreativeModel, setOpenRouterCreativeModel] = useState('auto');
-  const [availableModels, setAvailableModels] = useState<any[]>([]);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isFetchingModels, setIsFetchingModels] = useState(false);
+  
+  
+  
+  
+  
+  
+  
+  
+  
   
   // Analyze & Lyrics state
   const [analyzeSong, setAnalyzeSong] = useState<SongInput | null>(null);
@@ -64,6 +72,8 @@ export function useAppStateInternal() {
   const [rhymeComplexity, setRhymeComplexity] = useState('default');
   const [emotionalArc, setEmotionalArc] = useState('static');
   const [instrumentalPacing, setInstrumentalPacing] = useState('default');
+  const [abstractionMode, setAbstractionMode] = useState<'abstract' | 'grounded'>('abstract');
+  const [abstractionLevel, setAbstractionLevel] = useState(10);
   const [lockSyllables, setLockSyllables] = useState(false);
   const [generatedLyrics, setGeneratedLyrics] = useState<LyricSegment[] | null>(null);
   const [lyricsExcerpt, setLyricsExcerpt] = useState<string | null>(null);
@@ -92,117 +102,7 @@ export function useAppStateInternal() {
   const [studioPrefill, setStudioPrefill] = useState<{ title: string; description: string; styleTags: string; lyrics: string } | null>(null);
 
   // Project Vault State
-  const [dawProjects, setDawProjects] = useState<any[]>([]);
-  const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [saveProjectName, setSaveProjectName] = useState('');
-  const [isProjectDrawerOpen, setIsProjectDrawerOpen] = useState(false);
 
-  // Booth Mode Upgrades
-  const [boothBpm, setBoothBpm] = useState(120);
-  const [tapTimes, setTapTimes] = useState<number[]>([]);
-  const [isMetronomeActive, setIsMetronomeActive] = useState(false);
-  const [metronomeVolume, setMetronomeVolume] = useState(0.5);
-  const [isAutoScrollActive, setIsAutoScrollActive] = useState(false);
-  const [boothScrollSpeed, setBoothScrollSpeed] = useState(1.5); // pixels/frame multiplier
-  const [boothDroneActive, setBoothDroneActive] = useState(false);
-  const [pitchWarmupFrequency, setPitchWarmupFrequency] = useState(110); // A2 (110Hz) Default
-
-  // Live vocal rehearsal recorder states
-  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
-  const [isRecordingVocal, setIsRecordingVocal] = useState(false);
-  const [vocalStream, setVocalStream] = useState<MediaStream | null>(null);
-  const [vocalAudioUrl, setVocalAudioUrl] = useState<string | null>(null);
-  const [isCustomPlayingVocal, setIsCustomPlayingVocal] = useState(false);
-  const [customVocalTime, setCustomVocalTime] = useState(0);
-  const [customVocalDuration, setCustomVocalDuration] = useState(0);
-  const vocalAudioRef = useRef<HTMLAudioElement | null>(null);
-  const vocalChunksRef = useRef<Blob[]>([]);
-
-  const startVocalRecording = async () => {
-    try {
-      // Pause any ongoing vocal rehearsal playback to prevent feedback loops
-      if (vocalAudioRef.current) {
-        vocalAudioRef.current.pause();
-        setIsCustomPlayingVocal(false);
-      }
-
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setVocalStream(stream);
-      vocalChunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
-      
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) {
-          vocalChunksRef.current.push(e.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        const audioBlob = new Blob(vocalChunksRef.current, { type: 'audio/webm' });
-        const url = URL.createObjectURL(audioBlob);
-        setVocalAudioUrl(url);
-        // Clean up tracks
-        stream.getTracks().forEach((track) => track.stop());
-        setVocalStream(null);
-      };
-
-      recorder.start();
-      setMediaRecorder(recorder);
-      setIsRecordingVocal(true);
-      setVocalAudioUrl(null);
-    } catch (err) {
-      console.error('Failed to access microphone for recording', err);
-      setError('Could not access microphone. Verify device permissions in your browser settings.');
-    }
-  };
-
-  const stopVocalRecording = () => {
-    if (mediaRecorder && isRecordingVocal) {
-      mediaRecorder.stop();
-      setIsRecordingVocal(false);
-      setVocalStream(null);
-    }
-  };
-
-  const toggleVocalPlayback = () => {
-    if (!vocalAudioRef.current) return;
-    if (isCustomPlayingVocal) {
-      vocalAudioRef.current.pause();
-      setIsCustomPlayingVocal(false);
-    } else {
-      vocalAudioRef.current.play().then(() => {
-        setIsCustomPlayingVocal(true);
-      }).catch(err => console.error("Failed to play custom vocal", err));
-    }
-  };
-
-  const handleVocalAudioTimeUpdate = () => {
-    if (vocalAudioRef.current) {
-      setCustomVocalTime(vocalAudioRef.current.currentTime);
-    }
-  };
-
-  const handleVocalAudioLoadedMetadata = () => {
-    if (vocalAudioRef.current) {
-      setCustomVocalDuration(vocalAudioRef.current.duration);
-    }
-  };
-
-  const handleVocalAudioEnded = () => {
-    setIsCustomPlayingVocal(false);
-    setCustomVocalTime(0);
-    if (vocalAudioRef.current) {
-      vocalAudioRef.current.currentTime = 0;
-    }
-  };
-
-  const handleVocalScrub = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const time = parseFloat(e.target.value);
-    setCustomVocalTime(time);
-    if (vocalAudioRef.current) {
-      vocalAudioRef.current.currentTime = time;
-    }
-  };
 
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     blueprint: true,
@@ -237,31 +137,6 @@ export function useAppStateInternal() {
     } else {
       setProfiles(DEFAULT_PROFILES);
     }
-
-    const savedProjects = localStorage.getItem('daw-projects');
-    if (savedProjects) {
-      try {
-        setDawProjects(JSON.parse(savedProjects));
-      } catch (e) {
-        console.error('Failed to parse daw-projects', e);
-      }
-    }
-
-    const savedSettings = localStorage.getItem('ai-settings');
-    if (savedSettings) {
-      try {
-        const settings = JSON.parse(savedSettings);
-        setAiProvider(settings.provider || 'gemini');
-        setGeminiKey(settings.geminiKey || '');
-        setOpenRouterKey(settings.openRouterKey || '');
-        setOpenRouterAnalysisModel(settings.openRouterAnalysisModel || settings.openRouterModel || 'auto');
-        setOpenRouterCreativeModel(settings.openRouterCreativeModel || settings.openRouterModel || 'auto');
-        setOpenRouterModel(settings.openRouterModel || 'auto'); // Keep just in case
-      } catch (e) {
-        console.error('Failed to parse settings', e);
-      }
-    }
-
     const savedSteering = localStorage.getItem('steering-settings');
     if (savedSteering) {
       try {
@@ -279,175 +154,6 @@ export function useAppStateInternal() {
     }
   }, []);
 
-  useEffect(() => {
-    localStorage.setItem('daw-projects', JSON.stringify(dawProjects));
-  }, [dawProjects]);
-
-  // Audio Metronome Click Loop
-  useEffect(() => {
-    if (!isMetronomeActive) return;
-
-    let audioCtx: AudioContext | null = null;
-    let timer: any = null;
-    const intervalMs = (60 / boothBpm) * 1000;
-
-    try {
-      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-    } catch (err) {
-      console.error('AudioContext is not supported', err);
-      return;
-    }
-
-    const playTick = () => {
-      if (!audioCtx) return;
-      
-      // Visual feedback blink
-      const indicator = document.getElementById('booth-beat-indicator');
-      if (indicator) {
-        indicator.classList.remove('opacity-20');
-        indicator.classList.add('opacity-100', 'scale-125');
-        setTimeout(() => {
-          indicator.classList.remove('opacity-100', 'scale-125');
-          indicator.classList.add('opacity-20');
-        }, 120);
-      }
-
-      // Synthesizer beep
-      try {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-
-        osc.frequency.setValueAtTime(1000, audioCtx.currentTime); // 1kHz sharp woodblock click
-        gain.gain.setValueAtTime(metronomeVolume * 0.2, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.04);
-
-        osc.start();
-        osc.stop(audioCtx.currentTime + 0.05);
-      } catch (e) {
-        console.error(e);
-      }
-    };
-
-    playTick();
-    timer = setInterval(playTick, intervalMs);
-
-    return () => {
-      if (timer) clearInterval(timer);
-      if (audioCtx) {
-        try {
-          audioCtx.close();
-        } catch (e) {
-          console.warn('Failed to close audio context', e);
-        }
-      }
-    };
-  }, [isMetronomeActive, boothBpm, metronomeVolume]);
-
-  const handleTapTempo = useCallback(() => {
-    const now = performance.now();
-    setTapTimes((prev) => {
-      const updated = [...prev, now].filter((t) => now - t < 2000);
-      if (updated.length > 1) {
-        const intervals: number[] = [];
-        for (let i = 1; i < updated.length; i++) {
-          intervals.push(updated[i] - updated[i - 1]);
-        }
-        const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-        const calculatedBpm = Math.round(60000 / avgInterval);
-        if (calculatedBpm >= 40 && calculatedBpm <= 240) {
-          setBoothBpm(calculatedBpm);
-        }
-      }
-      return updated;
-    });
-  }, []);
-
-  // Pitch Warmup Drone Synth loop
-  useEffect(() => {
-    if (!boothDroneActive) return;
-
-    let audioCtx: AudioContext | null = null;
-    let osc: OscillatorNode | null = null;
-    let gainNode: GainNode | null = null;
-
-    try {
-      audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      osc = audioCtx.createOscillator();
-      gainNode = audioCtx.createGain();
-
-      osc.type = 'triangle'; // Smooth triangle wave
-      osc.frequency.setValueAtTime(pitchWarmupFrequency, audioCtx.currentTime);
-
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(400, audioCtx.currentTime);
-
-      osc.connect(filter);
-      filter.connect(gainNode);
-      gainNode.connect(audioCtx.destination);
-
-      // Smooth volume fade-in to prevent snaps
-      gainNode.gain.setValueAtTime(0.001, audioCtx.currentTime);
-      gainNode.gain.linearRampToValueAtTime(0.12, audioCtx.currentTime + 1.2);
-
-      osc.start();
-    } catch (err) {
-      console.error(err);
-    }
-
-    return () => {
-      if (osc && gainNode && audioCtx) {
-        try {
-          const oscRef = osc;
-          const gainRef = gainNode;
-          const ctxRef = audioCtx;
-          gainRef.gain.setValueAtTime(gainRef.gain.value, ctxRef.currentTime);
-          gainRef.gain.exponentialRampToValueAtTime(0.001, ctxRef.currentTime + 0.4);
-          setTimeout(() => {
-            try {
-              oscRef.stop();
-              ctxRef.close();
-            } catch (err) {
-              console.warn('Error during drone audio cleanup', err);
-            }
-          }, 500);
-        } catch (e) {
-          console.warn('Error scheduling drone audio cleanup', e);
-        }
-      }
-    };
-  }, [boothDroneActive, pitchWarmupFrequency]);
-
-  // Frame scroll loop for prompter
-  useEffect(() => {
-    if (!isAutoScrollActive || !isBoothMode) return;
-
-    let lastTime = performance.now();
-    let rAFId: number;
-
-    const scrollFunc = (now: number) => {
-      const delta = now - lastTime;
-      lastTime = now;
-
-      // Scroll speed modifier (0.02 pixels/ms * speed level)
-      const amt = boothScrollSpeed * 0.02 * delta;
-      
-      const scroller = document.getElementById('booth-lyrics-scroller');
-      if (scroller) {
-        scroller.scrollTop += amt;
-      }
-
-      rAFId = requestAnimationFrame(scrollFunc);
-    };
-
-    rAFId = requestAnimationFrame(scrollFunc);
-
-    return () => {
-      cancelAnimationFrame(rAFId);
-    };
-  }, [isAutoScrollActive, boothScrollSpeed, isBoothMode]);
 
   const handleSaveProject = (customName?: string) => {
     const name = customName?.trim() || saveProjectName.trim() || songTitle || 'Untitled Session';
@@ -521,34 +227,8 @@ export function useAppStateInternal() {
     localStorage.setItem('lyricist-profiles', JSON.stringify(profiles));
   }, [profiles]);
 
-  useEffect(() => {
-    localStorage.setItem('ai-settings', JSON.stringify({
-      provider: aiProvider,
-      geminiKey,
-      openRouterKey,
-      openRouterModel,
-      openRouterAnalysisModel,
-      openRouterCreativeModel
-    }));
-  }, [aiProvider, geminiKey, openRouterKey, openRouterModel, openRouterAnalysisModel, openRouterCreativeModel]);
 
-  const fetchOpenRouterModels = async () => {
-    setIsFetchingModels(true);
-    try {
-      const res = await fetch('/api/openrouter/models');
-      const data = await res.json();
-      if (data.data) {
-        // Sort models alphabetically
-        const sortedModels = data.data.sort((a: any, b: any) => a.name?.localeCompare(b.name));
-        setAvailableModels(sortedModels);
-      }
-    } catch (e) {
-      console.error('Failed to fetch models', e);
-    } finally {
-      setIsFetchingModels(false);
-    }
-  };
-
+  
   useEffect(() => {
     localStorage.setItem('steering-settings', JSON.stringify({
       extractedProfile,
@@ -559,17 +239,9 @@ export function useAppStateInternal() {
       emotionalArc,
       instrumentalPacing
     }));
-  }, [extractedProfile, visualAnchor, customStructure, injectVocalTags, rhymeComplexity, emotionalArc, instrumentalPacing]);
+  }, [extractedProfile, visualAnchor, customStructure, injectVocalTags, rhymeComplexity, emotionalArc, instrumentalPacing, abstractionMode, abstractionLevel]);
 
-  const currentAIConfig: AIConfig = {
-    provider: aiProvider,
-    geminiKey: geminiKey || undefined,
-    openRouterKey: openRouterKey || undefined,
-    openRouterModel: openRouterModel || undefined,
-    openRouterAnalysisModel: openRouterAnalysisModel || undefined,
-    openRouterCreativeModel: openRouterCreativeModel || undefined
-  };
-
+  
   const handleProfileSelect = (id: string) => {
     setActiveProfileId(id);
     setIsSavingProfile(false);
@@ -806,6 +478,8 @@ export function useAppStateInternal() {
           rhymeComplexity, 
           emotionalArc, 
           instrumentalPacing,
+          abstractionMode,
+          abstractionLevel,
           currentAIConfig
         );
         setGeneratedLyrics(lyrics.segments);
@@ -1015,7 +689,7 @@ export function useAppStateInternal() {
     setIsAbstracting(true);
     setError(null);
     try {
-      const abstracted = await abstractProfileFields(extractedProfile, currentAIConfig);
+      const abstracted = await abstractProfileFields(extractedProfile, abstractionMode, currentAIConfig);
       setExtractedProfile(abstracted);
       setSuccess("Creative DNA has been successfully abstracted into deep patterns.");
     } catch (e: any) {
@@ -1094,24 +768,6 @@ export function useAppStateInternal() {
   return {
     activeTab,
     setActiveTab,
-    aiProvider,
-    setAiProvider,
-    geminiKey,
-    setGeminiKey,
-    openRouterKey,
-    setOpenRouterKey,
-    openRouterModel,
-    setOpenRouterModel,
-    openRouterAnalysisModel,
-    setOpenRouterAnalysisModel,
-    openRouterCreativeModel,
-    setOpenRouterCreativeModel,
-    availableModels,
-    setAvailableModels,
-    isSettingsOpen,
-    setIsSettingsOpen,
-    isFetchingModels,
-    setIsFetchingModels,
     analyzeSong,
     setAnalyzeSong,
     analyzeInputType,
@@ -1166,6 +822,10 @@ export function useAppStateInternal() {
     setEmotionalArc,
     instrumentalPacing,
     setInstrumentalPacing,
+    abstractionMode,
+    setAbstractionMode,
+    abstractionLevel,
+    setAbstractionLevel,
     lockSyllables,
     setLockSyllables,
     generatedLyrics,
@@ -1222,36 +882,6 @@ export function useAppStateInternal() {
     setSaveProjectName,
     isProjectDrawerOpen,
     setIsProjectDrawerOpen,
-    boothBpm,
-    setBoothBpm,
-    tapTimes,
-    setTapTimes,
-    isMetronomeActive,
-    setIsMetronomeActive,
-    metronomeVolume,
-    setMetronomeVolume,
-    isAutoScrollActive,
-    setIsAutoScrollActive,
-    boothScrollSpeed,
-    setBoothScrollSpeed,
-    boothDroneActive,
-    setBoothDroneActive,
-    pitchWarmupFrequency,
-    setPitchWarmupFrequency,
-    mediaRecorder,
-    setMediaRecorder,
-    isRecordingVocal,
-    setIsRecordingVocal,
-    vocalStream,
-    setVocalStream,
-    vocalAudioUrl,
-    setVocalAudioUrl,
-    isCustomPlayingVocal,
-    setIsCustomPlayingVocal,
-    customVocalTime,
-    setCustomVocalTime,
-    customVocalDuration,
-    setCustomVocalDuration,
     expandedSections,
     setExpandedSections,
     isAnalyzing,
@@ -1262,21 +892,10 @@ export function useAppStateInternal() {
     setError,
     success,
     setSuccess,
-    vocalAudioRef,
-    vocalChunksRef,
-    startVocalRecording,
-    stopVocalRecording,
-    toggleVocalPlayback,
-    handleVocalAudioTimeUpdate,
-    handleVocalAudioLoadedMetadata,
-    handleVocalAudioEnded,
-    handleVocalScrub,
     toggleSection,
-    handleTapTempo,
     handleSaveProject,
     handleLoadProject,
     handleDeleteProject,
-    fetchOpenRouterModels,
     handleProfileSelect,
     syncLayeredPersonality,
     handlePersonalityChange,

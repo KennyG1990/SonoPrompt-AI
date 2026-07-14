@@ -74,13 +74,13 @@ Finally, provide a highly optimized **"Delta" Music Generator Prompt** (for tool
 /**
  * Abstraction Pass: Rewrites concrete DNA fields as abstract patterns.
  */
-export async function abstractProfileFields(profile: ExtractedProfile, config: AIConfig = { provider: 'gemini' }): Promise<ExtractedProfile> {
+export async function abstractProfileFields(profile: ExtractedProfile, abstractionMode: 'abstract' | 'grounded' = 'abstract', config: AIConfig = { provider: 'gemini' }): Promise<ExtractedProfile> {
   const prompt = `You are an expert musicologist and creative director. 
 You are given concrete details extracted from a reference song's Creative DNA.
-Your task is to rewrite each field as an abstract pattern that captures the underlying FUNCTION of the detail (its emotional or structural purpose), but not its surface manifestation.
+${abstractionMode === 'grounded' ? 'Your task is to rewrite each field as a NEW, CONCRETE, and GROUNDED detail that captures the underlying FUNCTION of the original (its emotional or structural purpose), but completely changes the specific surface imagery. Do NOT make it abstract; make it a tangible, physical replacement.' : 'Your task is to rewrite each field as an abstract pattern that captures the underlying FUNCTION of the detail (its emotional or structural purpose), but not its surface manifestation.'}
 
 STRICT CONSTRAINTS:
-1. HARD LENGTH LIMIT: Each abstracted field MUST be between 3 and 8 words.
+${abstractionMode === 'grounded' ? '1. HARD LENGTH LIMIT: Each field MUST be between 3 and 8 words.' : '1. HARD LENGTH LIMIT: Each abstracted field MUST be between 3 and 8 words.'}
 2. PLAIN STRUCTURAL ENGLISH: Use the register of a producer giving direction. Avoid poetic, flowery, or pseudo-technical jargon.
 3. FORBIDDEN VOCABULARY: Do NOT use these words: shimmering, crystalline, synthetic, luminescent, liminal, kinetic, entropic, refracted, conductive, particulate, gravitational, hardened, decelerated, vertical, radial, viscous, ethereal, pulse, resonance, frequency.
 4. NO LEAKS: The output must NOT reference any specific common noun, proper noun, location, or object from the original (e.g., no "cars", "streets", "coffee", "jackets").
@@ -98,7 +98,7 @@ EXAMPLES:
   - WRONG: "Luminescence in shortest wavelengths refracted through fluid conductivity" (Too technical/Forbidden words)
   - CORRECT: "Enclosed sterile room with cold metallic surfaces" (7 words)
 - Chorus Behavior:
-  - WRONG: "A radial kinetic rupture into a state of unresisted descent" (Too abstract/Forbidden words)
+  - WRONG: "${abstractionMode === 'grounded' ? 'A radial kinetic rupture into a state of unresisted descent" (Too abstract)' : 'A radial kinetic rupture into a state of unresisted descent" (Too abstract/Forbidden words)'}
   - CORRECT: "Brief high-energy explosion of rhythmic vocal stabs" (7 words)
 
 INPUT DNA:
